@@ -1,0 +1,261 @@
+{
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "services": "Services",
+    "branches": "Branches",
+    "recommender": "Frame Recommender",
+    "booking": "Book Appointment",
+    "contact": "Contact",
+    "language": "አማርኛ",
+    "menu": "Menu",
+    "close": "Close"
+  },
+  "home": {
+    "hero": {
+      "tagline": "See the World",
+      "tagline2": "in Clarity",
+      "subtitle": "Premium optical care backed by expert professionals and AI-powered technology — across 14 branches in Addis Ababa.",
+      "cta_book": "Book Appointment",
+      "cta_recommender": "Try Frame Recommender",
+      "badge": "Trusted by thousands in Addis Ababa"
+    },
+    "intro": {
+      "title": "Ethiopia's Premier Optical Care",
+      "body": "Sun Optical Technologies (SOT) has been providing world-class eye care to Ethiopians for over a decade. From comprehensive eye exams to AI-powered eyeglass recommendations, we combine expertise with innovation."
+    },
+    "highlights": {
+      "title": "Why Choose SOT?",
+      "branches": {
+        "title": "14 Branches",
+        "desc": "Conveniently located across Addis Ababa for easy access"
+      },
+      "ai": {
+        "title": "AI Recommender",
+        "desc": "Upload your photo and get personalized frame suggestions"
+      },
+      "care": {
+        "title": "Expert Care",
+        "desc": "Licensed optometrists with years of specialized experience"
+      },
+      "booking": {
+        "title": "Easy Booking",
+        "desc": "Book your appointment online in under 2 minutes"
+      }
+    },
+    "testimonials": {
+      "title": "What Our Patients Say"
+    },
+    "cta_banner": {
+      "title": "Ready for Clearer Vision?",
+      "subtitle": "Book your appointment today at any of our 14 branches.",
+      "button": "Book Now"
+    }
+  },
+  "about": {
+    "hero": {
+      "title": "About Sun Optical Technologies",
+      "subtitle": "Our story, mission, and commitment to exceptional eye care."
+    },
+    "story": {
+      "title": "Our Story",
+      "body": "Sun Optical Technologies was founded with a single mission: to make premium optical care accessible to every Ethiopian. What began as a single clinic in the heart of Addis Ababa has grown into a network of 14 specialized branches, each staffed by expert optometrists and equipped with the latest diagnostic technology."
+    },
+    "mission": {
+      "title": "Our Mission",
+      "body": "To deliver world-class optical care that improves quality of life — through expert diagnosis, premium eyewear, and innovative technology."
+    },
+    "vision": {
+      "title": "Our Vision",
+      "body": "A future where every Ethiopian has access to the eye care they deserve."
+    },
+    "values": {
+      "title": "Our Values",
+      "excellence": { "title": "Excellence", "desc": "We hold ourselves to the highest standards in every exam, every fitting, every interaction." },
+      "innovation": { "title": "Innovation", "desc": "We embrace technology — including AI — to deliver better outcomes for our patients." },
+      "community": { "title": "Community", "desc": "We are proud to serve the people of Addis Ababa and contribute to a healthier Ethiopia." },
+      "trust": { "title": "Trust", "desc": "We build lasting relationships with our patients based on transparency and care." }
+    },
+    "why": {
+      "title": "Why Choose SOT?"
+    }
+  },
+  "services": {
+    "hero": {
+      "title": "Our Services",
+      "subtitle": "Comprehensive optical care from diagnosis to the perfect pair of glasses."
+    },
+    "list": {
+      "eye_exam": {
+        "name": "Comprehensive Eye Exam",
+        "desc": "A thorough assessment of your vision and eye health by a licensed optometrist."
+      },
+      "contact_lens": {
+        "name": "Contact Lens Fitting",
+        "desc": "Expert fitting and consultation for soft, rigid, and specialty contact lenses."
+      },
+      "pediatric": {
+        "name": "Pediatric Eye Care",
+        "desc": "Specialized eye care designed for children of all ages."
+      },
+      "prescription": {
+        "name": "Prescription Glasses Fitting",
+        "desc": "Precise prescription measurement and a wide selection of premium frames."
+      },
+      "sunglasses": {
+        "name": "Sunglasses Consultation",
+        "desc": "Find the perfect protective eyewear with style guidance from our experts."
+      },
+      "low_vision": {
+        "name": "Low Vision Assessment",
+        "desc": "Specialized assessment and aids for patients with low vision conditions."
+      },
+      "post_surgery": {
+        "name": "Post-Surgery Follow-up",
+        "desc": "Dedicated follow-up care after refractive or cataract surgery."
+      },
+      "frame_lens": {
+        "name": "Frame & Lens Replacement",
+        "desc": "Replace or upgrade frames and lenses using your existing prescription."
+      }
+    }
+  },
+  "branches": {
+    "hero": {
+      "title": "Our Branches",
+      "subtitle": "14 locations across Addis Ababa — there's always an SOT near you."
+    },
+    "filter": {
+      "all": "All Branches",
+      "label": "Filter by Service"
+    },
+    "whatsapp": "WhatsApp",
+    "call": "Call",
+    "view_map": "View on Map",
+    "services_offered": "Services Offered"
+  },
+  "recommender": {
+    "hero": {
+      "title": "AI Eyeglass Recommender",
+      "subtitle": "Upload a photo and our AI will suggest the perfect frames for your face shape, skin tone, and style."
+    },
+    "how_it_works": {
+      "title": "How It Works",
+      "step1": "Upload a clear, front-facing photo",
+      "step2": "Our AI analyzes your face shape and features",
+      "step3": "Get personalized frame recommendations in seconds"
+    },
+    "upload": {
+      "title": "Upload Your Photo",
+      "instruction": "Take a clear, front-facing photo in good lighting. Remove glasses if you wear any.",
+      "button": "Choose Photo",
+      "analyzing": "Analyzing your photo...",
+      "analyze_button": "Get My Recommendations",
+      "change": "Change Photo"
+    },
+    "results": {
+      "face_shape": "Face Shape Analysis",
+      "skin_tone": "Skin Tone Analysis",
+      "age_profile": "Age & Style Profile",
+      "top_frames": "Top 3 Recommended Frames",
+      "colors": "Colors to Choose",
+      "avoid": "Styles to Avoid",
+      "visit_cta": "Visit Us to Try These Frames"
+    },
+    "cta": {
+      "title": "Love What You See?",
+      "subtitle": "Visit your nearest SOT branch to try these frames in person.",
+      "button": "Book Appointment"
+    }
+  },
+  "booking": {
+    "hero": {
+      "title": "Book an Appointment",
+      "subtitle": "Reserve your slot in minutes. No waiting, no hassle."
+    },
+    "steps": {
+      "service": "Select Service",
+      "branch": "Select Branch",
+      "datetime": "Choose Date & Time",
+      "details": "Your Details",
+      "review": "Review",
+      "confirm": "Confirmed"
+    },
+    "labels": {
+      "service": "What service do you need?",
+      "branch": "Which branch would you prefer?",
+      "date": "Select a date",
+      "time": "Available time slots",
+      "name": "Full Name",
+      "phone": "Phone Number",
+      "email": "Email Address"
+    },
+    "placeholders": {
+      "name": "e.g. Abebe Kebede",
+      "phone": "e.g. +251 911 000 000",
+      "email": "e.g. abebe@email.com"
+    },
+    "next": "Next",
+    "back": "Back",
+    "confirm": "Confirm Booking",
+    "confirmation": {
+      "title": "Booking Confirmed!",
+      "subtitle": "Your appointment has been successfully booked.",
+      "ref": "Booking Reference",
+      "whatsapp": "Message Branch on WhatsApp",
+      "new_booking": "Book Another Appointment"
+    }
+  },
+  "contact": {
+    "hero": {
+      "title": "Contact Us",
+      "subtitle": "We're here to help. Reach out to us anytime."
+    },
+    "info": {
+      "phone": "Phone",
+      "website": "Website",
+      "address": "Address",
+      "address_value": "Legahar, Addis Ababa, Ethiopia",
+      "whatsapp": "WhatsApp"
+    },
+    "map_title": "Find Us at Our HQ — Legahar, Addis Ababa"
+  },
+  "admin": {
+    "login": {
+      "title": "Admin Login",
+      "subtitle": "Sun Optical Technologies Staff Portal",
+      "email": "Email",
+      "password": "Password",
+      "button": "Sign In",
+      "error": "Invalid email or password."
+    },
+    "nav": {
+      "bookings": "Bookings",
+      "branches": "Branches",
+      "slots": "Time Slots",
+      "logout": "Logout"
+    },
+    "bookings": {
+      "title": "All Bookings",
+      "filter_branch": "Filter by Branch",
+      "filter_service": "Filter by Service",
+      "filter_status": "Filter by Status",
+      "all": "All"
+    }
+  },
+  "footer": {
+    "tagline": "Premium optical care for every Ethiopian.",
+    "links": "Quick Links",
+    "contact": "Contact",
+    "rights": "All rights reserved."
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong. Please try again.",
+    "no_slots": "No available slots for this date.",
+    "back_home": "Back to Home",
+    "learn_more": "Learn More",
+    "view_all": "View All",
+    "book_now": "Book Now"
+  }
+}
