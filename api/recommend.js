@@ -1,5 +1,5 @@
 // api/recommend.js — Vercel serverless function
-// Proxies requests to Anthropic API to avoid CORS issues in the browser.
+// Uses Google Gemini API (free tier: 1,500 requests/day)
 
 export default async function handler(req, res) {
   // Only allow POST
@@ -7,9 +7,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY
+  const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
-    return res.status(500).json({ error: 'ANTHROPIC_API_KEY is not set on the server.' })
+    return res.status(500).json({ error: 'GEMINI_API_KEY is not set on the server.' })
   }
 
   try {
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing imageBase64 or mediaType in request body.' })
     }
 
-    const SYSTEM_PROMPT = `You are an expert optical consultant and eyewear stylist working for Sun Optical Technologies, a premium optical care company in Addis Ababa, Ethiopia.
+    const PROMPT = `You are an expert optical consultant and eyewear stylist working for Sun Optical Technologies, a premium optical care company in Addis Ababa, Ethiopia.
 
 A customer has uploaded a photo of their face. Your job is to analyze the photo and recommend the most suitable eyeglass frame styles for them.
 
@@ -53,42 +53,51 @@ COLORS TO CHOOSE:
 STYLES TO AVOID:
 CLOSING MESSAGE:`
 
-    const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
-        system: SYSTEM_PROMPT,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'image',
-                source: { type: 'base64', media_type: mediaType, data: imageBase64 },
-              },
-              {
-                type: 'text',
-                text: 'Please analyze my face and recommend the best eyeglass frames for me.',
-              },
-            ],
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  inline_data: {
+                    mime_type: mediaType,
+                    data: imageBase64,
+                  },
+                },
+                {
+                  text: PROMPT,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            maxOutputTokens: 1000,
+            temperature: 0.7,
           },
-        ],
-      }),
-    })
+        }),
+      }
+    )
 
-    const data = await anthropicRes.json()
+    const data = await geminiRes.json()
 
-    if (!anthropicRes.ok) {
-      return res.status(anthropicRes.status).json({ error: data?.error?.message || 'Anthropic API error' })
+    if (!geminiRes.ok) {
+      const errMsg = data?.error?.message || 'Gemini API error'
+      return res.status(geminiRes.status).json({ error: errMsg })
     }
 
-    const text = data.content.map(b => b.text || '').join('\n')
+    // Extract text from Gemini response
+    const text = data?.candidates?.[0]?.content?.parts
+      ?.map(p => p.text || '')
+      .join('\n') || ''
+
+    if (!text) {
+      return res.status(500).json({ error: 'No response from AI. Please try again.' })
+    }
+
     return res.status(200).json({ text })
 
   } catch (err) {
