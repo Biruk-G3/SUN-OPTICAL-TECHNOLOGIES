@@ -3,20 +3,68 @@ import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
 
-// ─── Parse the raw API text into labeled sections ─────────────────────────────
+// ─── Eyeglass image map by frame style keyword ────────────────────────────────
+// Uses Unsplash Source — free, no API key needed
+const FRAME_IMAGES = {
+  'rectangular': 'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=400&q=80',
+  'rectangle':   'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=400&q=80',
+  'round':       'https://images.unsplash.com/photo-1508296695146-257a814070b4?w=400&q=80',
+  'oval':        'https://images.unsplash.com/photo-1577803645773-f96470509666?w=400&q=80',
+  'square':      'https://images.unsplash.com/photo-1591076482161-42ce6da69f67?w=400&q=80',
+  'cat':         'https://images.unsplash.com/photo-1625591342274-013866180fcd?w=400&q=80',
+  'cat-eye':     'https://images.unsplash.com/photo-1625591342274-013866180fcd?w=400&q=80',
+  'aviator':     'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=400&q=80',
+  'wayfarer':    'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=400&q=80',
+  'browline':    'https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?w=400&q=80',
+  'rimless':     'https://images.unsplash.com/photo-1585386959984-a4155224a1ad?w=400&q=80',
+  'semi-rimless':'https://images.unsplash.com/photo-1585386959984-a4155224a1ad?w=400&q=80',
+  'geometric':   'https://images.unsplash.com/photo-1591076482161-42ce6da69f67?w=400&q=80',
+  'vintage':     'https://images.unsplash.com/photo-1508296695146-257a814070b4?w=400&q=80',
+  'classic':     'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=400&q=80',
+  'default':     'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=400&q=80',
+}
+
+function getFrameImage(frameName) {
+  const lower = frameName.toLowerCase()
+  for (const [key, url] of Object.entries(FRAME_IMAGES)) {
+    if (lower.includes(key)) return url
+  }
+  return FRAME_IMAGES['default']
+}
+
+// ─── Parse the raw Gemini response into labeled sections ──────────────────────
 function parseResponse(text) {
   const sections = {
-    faceShape: '',
-    skinTone: '',
+    faceShape:  '',
+    skinTone:   '',
     ageProfile: '',
-    topFrames: [],
-    colors: '',
-    avoid: '',
-    closing: '',
+    topFrames:  [],
+    colors:     '',
+    avoid:      '',
+    closing:    '',
   }
 
+  // All known section headers
+  const HEADERS = [
+    'FACE SHAPE ANALYSIS',
+    'SKIN TONE ANALYSIS',
+    'AGE & STYLE PROFILE',
+    'TOP 3 RECOMMENDED FRAMES',
+    'COLORS TO CHOOSE',
+    'STYLES TO AVOID',
+    'CLOSING MESSAGE',
+  ]
+
+  // Build a pattern that matches any header
+  const headerPattern = HEADERS.map(h => h.replace(/[&]/g, '\\&')).join('|')
+
   const extract = (label) => {
-    const regex = new RegExp(`${label}:\\s*([\\s\\S]*?)(?=(?:FACE SHAPE ANALYSIS:|SKIN TONE ANALYSIS:|AGE & STYLE PROFILE:|TOP 3 RECOMMENDED FRAMES:|COLORS TO CHOOSE:|STYLES TO AVOID:|CLOSING MESSAGE:|$))`, 'i')
+    // Escape special regex characters in label
+    const escaped = label.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')
+    const regex = new RegExp(
+      `${escaped}[:\\s]*([\\s\\S]*?)(?=${headerPattern}|$)`,
+      'i'
+    )
     const match = text.match(regex)
     return match ? match[1].trim() : ''
   }
@@ -28,40 +76,60 @@ function parseResponse(text) {
   sections.avoid      = extract('STYLES TO AVOID')
   sections.closing    = extract('CLOSING MESSAGE')
 
-  // Parse top 3 frames — look for numbered items or bold names
+  // ── Parse top 3 frames ──
   const framesRaw = extract('TOP 3 RECOMMENDED FRAMES')
-  const frameRegex = /(?:\d+[\.\)]\s*|\*\*|##\s*)([A-Z][^\n:*#]+?)(?:\*\*)?[\s\S]*?(?=(?:\d+[\.\)]\s*[A-Z]|\*\*[A-Z]|##\s*[A-Z]|$))/g
-  const lines = framesRaw.split('\n').filter(l => l.trim())
-  
-  // Try to group into 3 frame entries
-  let current = null
+  const lines = framesRaw.split('\n').map(l => l.trim()).filter(Boolean)
+
   const frames = []
+  let current = null
+
   for (const line of lines) {
-    const numMatch = line.match(/^(\d+)[.)]\s*\*?\*?([A-Za-z\s\-"]+)\*?\*?[:\-]?\s*(.*)/)
-    const boldMatch = line.match(/^\*\*([A-Za-z\s\-"]+)\*\*[:\-]?\s*(.*)/)
-    if (numMatch) {
+    // Match: "1. **Classic Rectangular**" or "1. Classic Rectangular:" or "**Classic Rectangular**"
+    const numbered = line.match(/^\d+[\.\)]\s*\*{0,2}([A-Za-z][A-Za-z\s\-"']+?)\*{0,2}[:\-]?\s*(.*)/)
+    const bolded   = line.match(/^\*{1,2}([A-Za-z][A-Za-z\s\-"']+?)\*{1,2}[:\-]?\s*(.*)/)
+
+    if (numbered) {
       if (current) frames.push(current)
-      current = { name: numMatch[2].trim().replace(/\*\*/g, ''), desc: (numMatch[3] || '').trim() }
-    } else if (boldMatch && !current) {
+      current = {
+        name: numbered[1].trim(),
+        desc: numbered[2].trim(),
+      }
+    } else if (bolded && frames.length < 3) {
       if (current) frames.push(current)
-      current = { name: boldMatch[1].trim(), desc: boldMatch[2].trim() }
+      current = {
+        name: bolded[1].trim(),
+        desc: bolded[2].trim(),
+      }
     } else if (current) {
-      current.desc += ' ' + line.replace(/^\-\s*/, '').trim()
+      // Append continuation lines
+      const clean = line.replace(/^[-•*]\s*/, '')
+      current.desc += (current.desc ? ' ' : '') + clean
     }
   }
+
   if (current) frames.push(current)
-  
-  sections.topFrames = frames.slice(0, 3).length > 0 ? frames.slice(0, 3) : [
-    { name: 'Recommended Frames', desc: framesRaw }
-  ]
+
+  // Fallback: if still only 1 frame, try splitting by double newline
+  if (frames.length <= 1 && framesRaw) {
+    const blocks = framesRaw.split(/\n{2,}/).filter(Boolean)
+    if (blocks.length > 1) {
+      frames.length = 0
+      for (const block of blocks.slice(0, 3)) {
+        const firstLine = block.split('\n')[0].replace(/^[\d\.\)\*\s]+/, '').trim()
+        const rest = block.split('\n').slice(1).join(' ').trim()
+        frames.push({ name: firstLine || 'Recommended Frame', desc: rest || block })
+      }
+    }
+  }
+
+  sections.topFrames = frames.slice(0, 3).length > 0
+    ? frames.slice(0, 3)
+    : [{ name: 'Recommended Frames', desc: framesRaw }]
 
   return sections
 }
 
-// ─── Frame icons ──────────────────────────────────────────────────────────────
-const frameIcons = ['👓', '🕶️', '✨']
-
-// ─── Result section components ────────────────────────────────────────────────
+// ─── Info Card ────────────────────────────────────────────────────────────────
 function InfoCard({ icon, title, children }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
@@ -74,26 +142,44 @@ function InfoCard({ icon, title, children }) {
   )
 }
 
+// ─── Frame Card with real image ───────────────────────────────────────────────
 function FrameCard({ frame, index }) {
+  const [imgError, setImgError] = useState(false)
+  const imageUrl = getFrameImage(frame.name)
+
   return (
-    <div className="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-2xl p-6">
-      <div className="flex items-start gap-4">
-        <div className="w-12 h-12 bg-primary text-white rounded-xl flex items-center justify-center text-xl shrink-0">
-          {frameIcons[index] || '👓'}
-        </div>
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-primary uppercase tracking-wider">Frame {index + 1}</span>
+    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm flex flex-col md:flex-row">
+      {/* Glass image */}
+      <div className="w-full md:w-48 h-44 md:h-auto bg-gray-50 flex-shrink-0 overflow-hidden">
+        {!imgError ? (
+          <img
+            src={imageUrl}
+            alt={`${frame.name} eyeglasses`}
+            className="w-full h-full object-cover"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-primary/5">
+            <span className="text-5xl">👓</span>
           </div>
-          <h4 className="font-bold text-sot-dark text-base mb-1.5">{frame.name}</h4>
-          <p className="text-gray-600 text-sm leading-relaxed">{frame.desc}</p>
+        )}
+      </div>
+
+      {/* Content */}
+      <div className="p-6 flex flex-col justify-center">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-xs font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full">
+            Frame {index + 1}
+          </span>
         </div>
+        <h4 className="font-bold text-sot-dark text-lg mb-2">{frame.name}</h4>
+        <p className="text-gray-500 text-sm leading-relaxed">{frame.desc}</p>
       </div>
     </div>
   )
 }
 
-// ─── Upload zone ──────────────────────────────────────────────────────────────
+// ─── Upload Zone ──────────────────────────────────────────────────────────────
 function UploadZone({ preview, onFile, onClear }) {
   const inputRef = useRef()
   const [dragging, setDragging] = useState(false)
@@ -181,7 +267,6 @@ export default function RecommenderPage() {
     setResult(null)
 
     try {
-      // Convert to base64
       const base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader()
         reader.onload  = () => resolve(reader.result.split(',')[1])
@@ -189,9 +274,10 @@ export default function RecommenderPage() {
         reader.readAsDataURL(file)
       })
 
-      const mediaType = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      const mediaType = file.type === 'image/png' ? 'image/png'
+                      : file.type === 'image/webp' ? 'image/webp'
+                      : 'image/jpeg'
 
-      // Call our Vercel serverless proxy — avoids CORS issues with direct browser calls
       const response = await fetch('/api/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -203,12 +289,10 @@ export default function RecommenderPage() {
         throw new Error(err?.error || 'API request failed')
       }
 
-      const data = await response.json()
-      const text = data.text
-      const parsed = parseResponse(text)
+      const data   = await response.json()
+      const parsed = parseResponse(data.text)
       setResult(parsed)
 
-      // Scroll to results
       setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 100)
@@ -232,14 +316,14 @@ export default function RecommenderPage() {
         <meta property="og:url" content="https://www.sunopticaltechnologies.com/recommender" />
       </Helmet>
 
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
+      {/* ── Hero ── */}
       <section className="bg-gradient-to-br from-primary/10 via-white to-white border-b border-gray-100">
         <div className="container-sot py-14 md:py-20 text-center">
           <div className="inline-flex items-center gap-2 bg-primary/10 text-primary rounded-full px-4 py-2 text-sm font-semibold mb-5">
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
             </svg>
-            Powered by Claude AI
+            Powered by Gemini AI
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-sot-dark mb-4 leading-tight">
             {t('recommender.hero.title')}
@@ -250,7 +334,7 @@ export default function RecommenderPage() {
         </div>
       </section>
 
-      {/* ── How It Works ──────────────────────────────────────────────────── */}
+      {/* ── How It Works ── */}
       <section className="bg-sot-gray border-b border-gray-100">
         <div className="container-sot py-10">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
@@ -273,7 +357,7 @@ export default function RecommenderPage() {
         </div>
       </section>
 
-      {/* ── Upload Section ─────────────────────────────────────────────────── */}
+      {/* ── Upload Section ── */}
       <section className="bg-white section-padding">
         <div className="container-sot">
           <div className="max-w-xl mx-auto">
@@ -285,7 +369,6 @@ export default function RecommenderPage() {
 
             <UploadZone preview={preview} onFile={handleFile} onClear={handleClear} />
 
-            {/* Tips */}
             {!preview && (
               <div className="mt-6 bg-sot-gray rounded-xl p-4">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">📋 Tips for best results</p>
@@ -298,12 +381,8 @@ export default function RecommenderPage() {
               </div>
             )}
 
-            {/* Analyze button */}
             {file && !loading && !result && (
-              <button
-                onClick={analyze}
-                className="btn-primary w-full mt-6 py-4 text-base"
-              >
+              <button onClick={analyze} className="btn-primary w-full mt-6 py-4 text-base">
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
                 </svg>
@@ -311,7 +390,6 @@ export default function RecommenderPage() {
               </button>
             )}
 
-            {/* Loading state */}
             {loading && (
               <div className="mt-6 bg-primary/5 border border-primary/20 rounded-2xl p-8 text-center">
                 <div className="spinner w-10 h-10 mx-auto mb-4" />
@@ -320,7 +398,6 @@ export default function RecommenderPage() {
               </div>
             )}
 
-            {/* Error state */}
             {error && (
               <div className="mt-6 bg-red-50 border border-red-200 rounded-2xl p-5 flex items-start gap-3">
                 <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
@@ -333,12 +410,11 @@ export default function RecommenderPage() {
                 </div>
               </div>
             )}
-
           </div>
         </div>
       </section>
 
-      {/* ── Results Section ────────────────────────────────────────────────── */}
+      {/* ── Results ── */}
       {result && (
         <section ref={resultsRef} className="bg-sot-gray section-padding">
           <div className="container-sot">
@@ -356,14 +432,14 @@ export default function RecommenderPage() {
                 <p className="text-gray-500">Based on your unique features, here's what our AI recommends.</p>
               </div>
 
-              {/* Uploaded photo thumbnail */}
+              {/* Uploaded photo */}
               <div className="flex justify-center mb-10">
                 <div className="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white shadow-lg">
                   <img src={preview} alt="Your photo" className="w-full h-full object-cover" />
                 </div>
               </div>
 
-              {/* Analysis cards */}
+              {/* Face + Skin + Age analysis cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                 {result.faceShape && (
                   <InfoCard icon="🔷" title={t('recommender.results.face_shape')}>
@@ -382,7 +458,7 @@ export default function RecommenderPage() {
                 )}
               </div>
 
-              {/* Top 3 frames */}
+              {/* Top 3 frames with images */}
               <div className="mb-8">
                 <h3 className="text-xl font-bold text-sot-dark mb-4 flex items-center gap-2">
                   <span className="text-2xl">👓</span>
@@ -420,10 +496,7 @@ export default function RecommenderPage() {
 
               {/* Try again */}
               <div className="text-center mb-4">
-                <button
-                  onClick={handleClear}
-                  className="btn-ghost text-sm"
-                >
+                <button onClick={handleClear} className="btn-ghost text-sm">
                   <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd"/>
                   </svg>
@@ -436,7 +509,7 @@ export default function RecommenderPage() {
         </section>
       )}
 
-      {/* ── CTA Banner ─────────────────────────────────────────────────────── */}
+      {/* ── CTA ── */}
       <section className="bg-primary">
         <div className="container-sot py-14 text-center">
           <h2 className="text-3xl font-bold text-white mb-3">
