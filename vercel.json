@@ -1,6 +1,11 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
-  ]
+  ],
+  "functions": {
+    "api/telegram.js": {
+      "memory": 128,
+      "maxDuration": 10
+    }
+  }
 }
