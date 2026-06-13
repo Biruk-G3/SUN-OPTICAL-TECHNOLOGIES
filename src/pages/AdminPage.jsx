@@ -347,18 +347,18 @@ function SubAdminsTab() {
   const [subAdmins, setSubAdmins]   = useState([])
   const [loading, setLoading]       = useState(true)
   const [showForm, setShowForm]     = useState(false)
-  // FIX: added userId to initial formData, removed unused password field
-  const [formData, setFormData]     = useState({ userId: '', email: '', branchId: '' })
+  const [formData, setFormData]     = useState({ email: '', password: '', branchId: '' })
   const [formError, setFormError]   = useState(null)
   const [creating, setCreating]     = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [successMsg, setSuccessMsg] = useState(null)
 
   const fetchSubAdmins = useCallback(async () => {
     setLoading(true)
     try {
       const { data, error } = await supabase
         .from('branch_admins')
-        .select('id, user_id, branch_id, created_at')
+        .select('id, user_id, branch_id, email, created_at')
         .order('created_at', { ascending: false })
       if (error) throw error
       setSubAdmins(data || [])
@@ -371,47 +371,61 @@ function SubAdminsTab() {
 
   useEffect(() => { fetchSubAdmins() }, [fetchSubAdmins])
 
-  // FIX: replaced broken createSubAdmin (used server-only auth.admin API) with
-  //      assignSubAdmin that simply inserts the UID into branch_admins.
-  //      The outer placeholder stub has been removed entirely.
-  async function assignSubAdmin(e) {
+  async function createBranchAdmin(e) {
     e.preventDefault()
-    const uid = formData.userId?.trim()
-    if (!uid || !formData.branchId) {
-      setFormError('User UID and branch are required.')
-      return
-    }
-    // Basic UUID format check
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    if (!uuidRegex.test(uid)) {
-      setFormError('User UID does not look like a valid UUID. Copy it exactly from Supabase.')
-      return
-    }
-    setCreating(true)
     setFormError(null)
+    setSuccessMsg(null)
+
+    if (!formData.email || !formData.password || !formData.branchId) {
+      setFormError('All fields are required.')
+      return
+    }
+    if (formData.password.length < 8) {
+      setFormError('Password must be at least 8 characters.')
+      return
+    }
+
+    setCreating(true)
     try {
-      const { error } = await supabase
-        .from('branch_admins')
-        .insert([{ user_id: uid, branch_id: formData.branchId }])
-      if (error) {
-        // Surface duplicate-key errors in a friendly way
-        if (error.code === '23505') throw new Error('This user is already assigned to a branch.')
-        throw error
-      }
-      setFormData({ userId: '', email: '', branchId: '' })
+      // Get the current session token to authenticate the Edge Function call
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Not authenticated.')
+
+      const res = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-branch-admin`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            email:    formData.email,
+            password: formData.password,
+            branchId: formData.branchId,
+          }),
+        }
+      )
+
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Failed to create branch admin.')
+
+      setSuccessMsg(`Account created for ${formData.email} — they can now log in.`)
+      setFormData({ email: '', password: '', branchId: '' })
       setShowForm(false)
       await fetchSubAdmins()
     } catch (e) {
-      setFormError(e.message || 'Failed to assign admin.')
+      setFormError(e.message || 'Something went wrong. Please try again.')
     } finally {
       setCreating(false)
     }
   }
 
-  async function removeSubAdmin(id) {
+  async function removeSubAdmin(id, userId) {
     if (!confirm('Remove this branch admin? They will lose access immediately.')) return
     setDeletingId(id)
     try {
+      // Remove from branch_admins table
       const { error } = await supabase.from('branch_admins').delete().eq('id', id)
       if (error) throw error
       setSubAdmins(prev => prev.filter(a => a.id !== id))
@@ -433,48 +447,51 @@ function SubAdminsTab() {
           <p className="text-gray-400 text-sm mt-0.5">Each branch admin can only see and manage their own branch.</p>
         </div>
         <button
-          onClick={() => { setShowForm(!showForm); setFormError(null) }}
+          onClick={() => { setShowForm(!showForm); setFormError(null); setSuccessMsg(null) }}
           className="btn-primary text-sm py-2.5 px-5"
         >
           {showForm ? 'Cancel' : '+ Add Admin'}
         </button>
       </div>
 
-      {/* Create / assign form */}
+      {/* Success message */}
+      {successMsg && (
+        <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-xl px-4 py-3 mb-6 flex items-center gap-2">
+          <svg className="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>
+          </svg>
+          {successMsg}
+        </div>
+      )}
+
+      {/* Create form */}
       {showForm && (
         <div className="bg-sot-gray rounded-2xl border border-gray-200 p-6 mb-6">
-          <h3 className="font-bold text-sot-dark mb-4">Assign Branch Admin</h3>
+          <h3 className="font-bold text-sot-dark mb-1">New Branch Admin</h3>
+          <p className="text-gray-400 text-sm mb-4">Fill in the details below — the account will be created instantly.</p>
 
-          <div className="bg-blue-50 border border-blue-200 text-blue-700 text-sm rounded-xl px-4 py-3 mb-4 leading-relaxed">
-            <strong>How to create a branch admin:</strong><br/>
-            1. Go to <strong>Supabase Dashboard → Authentication → Users → Add user</strong><br/>
-            2. Create the user with their email &amp; password<br/>
-            3. Copy their <strong>User UID</strong> and paste it below to assign them to a branch.
-          </div>
-
-          <form onSubmit={assignSubAdmin} className="space-y-4">
+          <form onSubmit={createBranchAdmin} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-sot-dark mb-1.5">
-                User UID <span className="text-gray-400 font-normal">(from Supabase Auth)</span>
-              </label>
-              <input
-                type="text"
-                className="input-field font-mono text-sm"
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                value={formData.userId}
-                onChange={e => setFormData(prev => ({ ...prev, userId: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-sot-dark mb-1.5">
-                Email <span className="text-gray-400 font-normal">(for your reference only)</span>
-              </label>
+              <label className="block text-sm font-semibold text-sot-dark mb-1.5">Email</label>
               <input
                 type="email"
                 className="input-field"
                 placeholder="branchadmin@sunopticaltechnologies.com"
                 value={formData.email}
                 onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-sot-dark mb-1.5">Password</label>
+              <input
+                type="password"
+                className="input-field"
+                placeholder="Minimum 8 characters"
+                value={formData.password}
+                onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                required
+                minLength={8}
               />
             </div>
             <div>
@@ -483,6 +500,7 @@ function SubAdminsTab() {
                 className="input-field"
                 value={formData.branchId}
                 onChange={e => setFormData(prev => ({ ...prev, branchId: e.target.value }))}
+                required
               >
                 <option value="">Select a branch…</option>
                 {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -492,7 +510,9 @@ function SubAdminsTab() {
               <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3">{formError}</div>
             )}
             <button type="submit" disabled={creating} className="btn-primary disabled:opacity-60">
-              {creating ? <><div className="spinner w-4 h-4" /> Assigning…</> : 'Assign to Branch'}
+              {creating
+                ? <><div className="spinner w-4 h-4" /> Creating account…</>
+                : 'Create Branch Admin'}
             </button>
           </form>
         </div>
@@ -524,7 +544,7 @@ function SubAdminsTab() {
                 </div>
                 <div>
                   <div className="font-semibold text-sot-dark text-sm">{branchName(admin.branch_id)}</div>
-                  <div className="text-xs text-gray-400 font-mono">{admin.user_id?.slice(0, 16)}…</div>
+                  <div className="text-xs text-gray-400">{admin.email || `${admin.user_id?.slice(0, 16)}…`}</div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -532,7 +552,7 @@ function SubAdminsTab() {
                   Branch Admin
                 </span>
                 <button
-                  onClick={() => removeSubAdmin(admin.id)}
+                  onClick={() => removeSubAdmin(admin.id, admin.user_id)}
                   disabled={deletingId === admin.id}
                   className="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors disabled:opacity-50"
                   title="Remove admin"
