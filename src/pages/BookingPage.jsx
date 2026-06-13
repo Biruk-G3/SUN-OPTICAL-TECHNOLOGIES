@@ -511,7 +511,7 @@ export default function BookingPage() {
         customer_name:    details.name,
         customer_phone:   details.phone,
         customer_email:   details.email || null,
-        status:           'Pending',
+        status:           'confirmed',
         reminder_sent:    false,
       }
       if (telegramChatId) payload.telegram_chat_id = telegramChatId
