@@ -1,6 +1,6 @@
 // /api/telegram.js — SOT Telegram Bot Webhook (Vercel Serverless Function)
 
-const BOOKING_URL = 'https://www.sunopticaltechnologies.com/booking'
+const BOOKING_URL = 'https://www.sun-optical-technologies.vercel.app/booking'
 
 async function sendMessage(botToken, chat_id, text, reply_markup) {
   const body = { chat_id, text, parse_mode: 'Markdown' }
