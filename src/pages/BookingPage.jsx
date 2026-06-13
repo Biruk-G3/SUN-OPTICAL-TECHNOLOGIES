@@ -425,6 +425,29 @@ export default function BookingPage() {
   const [submitting, setSubmitting] = useState(false)
   const [confirmed, setConfirmed]   = useState(null)
 
+  // ── Telegram Mini App detection ────────────────────────────────────────────
+  const [telegramChatId, setTelegramChatId] = useState(null)
+  const [isTelegram, setIsTelegram] = useState(false)
+
+  useEffect(() => {
+    const tg = window.Telegram?.WebApp
+    if (tg && tg.initData !== '') {
+      tg.ready()
+      tg.expand()
+      setIsTelegram(true)
+
+      const tgUser = tg.initDataUnsafe?.user
+      if (tgUser) {
+        setTelegramChatId(String(tgUser.id))
+        // Pre-fill name from Telegram profile
+        const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ')
+        if (fullName) {
+          setDetails(prev => ({ ...prev, name: prev.name || fullName }))
+        }
+      }
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // If URL params pre-fill service/branch, advance step
   useEffect(() => {
     if (searchParams.get('branch') && searchParams.get('service')) setStep('datetime')
@@ -469,18 +492,22 @@ export default function BookingPage() {
     const serviceName = t(`services.list.${service}.name`)
 
     try {
-      // Save to Supabase
-      const { error } = await supabase.from('bookings').insert([{
-        branch_id:       branchId,
+      // Save to Supabase (include telegram_chat_id if booked via Telegram)
+      const payload = {
+        branch_id:        branchId,
         service,
-        date:            dateTime.date,
-        time_slot:       dateTime.time,
-        customer_name:   details.name,
-        customer_phone:  details.phone,
-        customer_email:  details.email || null,
-        status:          'confirmed',
-        booking_ref:     ref,
-      }])
+        date:             dateTime.date,
+        time_slot:        dateTime.time,
+        customer_name:    details.name,
+        customer_phone:   details.phone,
+        customer_email:   details.email || null,
+        status:           'confirmed',
+        booking_ref:      ref,
+        reminder_sent:    false,
+      }
+      if (telegramChatId) payload.telegram_chat_id = telegramChatId
+
+      const { error } = await supabase.from('bookings').insert([payload])
       if (error) console.warn('[SOT] Supabase insert error:', error)
     } catch (e) {
       console.warn('[SOT] Supabase not configured, proceeding offline:', e)
@@ -525,6 +552,15 @@ export default function BookingPage() {
       {/* ── Page Hero ─────────────────────────────────────────────────────── */}
       <section className="bg-sot-gray border-b border-gray-200">
         <div className="container-sot py-10 md:py-14 text-center">
+          {/* Telegram badge (shown when opened inside Telegram) */}
+          {isTelegram && (
+            <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 rounded-full px-4 py-2 text-sm font-medium mb-3">
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248l-2.012 9.478c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.875.743z"/>
+              </svg>
+              🤖 Booking via Telegram
+            </div>
+          )}
           <div className="inline-flex items-center gap-2 bg-primary/10 text-primary rounded-full px-4 py-2 text-sm font-medium mb-4">
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
               <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
