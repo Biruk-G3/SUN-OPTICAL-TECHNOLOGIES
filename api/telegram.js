@@ -1,14 +1,12 @@
 // /api/telegram.js — SOT Telegram Bot Webhook (Vercel Serverless Function)
 
-const BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN
 const BOOKING_URL = 'https://www.sunopticaltechnologies.com/booking'
 
-
-async function sendMessage(chat_id, text, reply_markup) {
+async function sendMessage(botToken, chat_id, text, reply_markup) {
   const body = { chat_id, text, parse_mode: 'Markdown' }
   if (reply_markup) body.reply_markup = reply_markup
 
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify(body),
@@ -19,9 +17,12 @@ async function sendMessage(chat_id, text, reply_markup) {
 }
 
 export default async function handler(req, res) {
-  console.log('[SOT Bot] Request received, method:', req.method)
+  const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
+
+  console.log('[SOT Bot] method:', req.method)
   console.log('[SOT Bot] BOT_TOKEN set:', !!BOT_TOKEN)
-  console.log('[SOT Bot] Body:', JSON.stringify(req.body))
+  console.log('[SOT Bot] BOT_TOKEN prefix:', BOT_TOKEN?.slice(0, 4))
+  console.log('[SOT Bot] body:', JSON.stringify(req.body))
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -36,8 +37,6 @@ export default async function handler(req, res) {
     const update = req.body
     const message = update?.message
 
-    console.log('[SOT Bot] message:', JSON.stringify(message))
-
     if (!message) {
       return res.status(200).json({ ok: true })
     }
@@ -50,14 +49,12 @@ export default async function handler(req, res) {
 
     if (text.startsWith('/start')) {
       await sendMessage(
+        BOT_TOKEN,
         chat_id,
         `👁️ Welcome to *Sun Optical Technologies*, ${firstName}!\n\nBook your eye care appointment at any of our *14 branches* across Addis Ababa.\n\nTap the button below to get started 👇`,
         {
           inline_keyboard: [[
-            {
-              text: '📅 Book Appointment',
-              web_app: { url: BOOKING_URL },
-            },
+            { text: '📅 Book Appointment', web_app: { url: BOOKING_URL } },
           ]],
         }
       )
@@ -66,6 +63,7 @@ export default async function handler(req, res) {
 
     if (text.startsWith('/help')) {
       await sendMessage(
+        BOT_TOKEN,
         chat_id,
         `*Sun Optical Technologies — Help*\n\n📅 *Book an appointment* — tap the button below\n📞 *Call us* — +251 911 22 00 04`,
         {
@@ -78,6 +76,7 @@ export default async function handler(req, res) {
     }
 
     await sendMessage(
+      BOT_TOKEN,
       chat_id,
       `Hi ${firstName}! 👋\n\nI'm the SOT booking assistant. Tap the button below to book an appointment 👇`,
       {
