@@ -431,13 +431,23 @@ export default function BookingPage() {
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp
-    if (tg && tg.initData !== '') {
+    // Check for Telegram Mini App environment more robustly:
+    // initData can be empty string on some clients even when inside Telegram,
+    // so also check for the platform and version fields.
+    const isInTelegram = tg && (
+      tg.initData !== '' ||
+      tg.platform !== 'unknown' ||
+      tg.version !== '' ||
+      tg.initDataUnsafe?.user != null
+    )
+
+    if (isInTelegram) {
       tg.ready()
       tg.expand()
       setIsTelegram(true)
 
       const tgUser = tg.initDataUnsafe?.user
-      if (tgUser) {
+      if (tgUser?.id) {
         setTelegramChatId(String(tgUser.id))
         // Pre-fill name from Telegram profile
         const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ')
@@ -501,16 +511,23 @@ export default function BookingPage() {
         customer_name:    details.name,
         customer_phone:   details.phone,
         customer_email:   details.email || null,
-        status:           'confirmed',
-        booking_ref:      ref,
+        status:           'Pending',
         reminder_sent:    false,
       }
       if (telegramChatId) payload.telegram_chat_id = telegramChatId
 
       const { error } = await supabase.from('bookings').insert([payload])
-      if (error) console.warn('[SOT] Supabase insert error:', error)
+      if (error) {
+        console.error('[SOT] Supabase insert error:', error)
+        setSubmitting(false)
+        alert(`Booking failed: ${error.message}\n\nPlease try again or call us at +251 911 22 00 04`)
+        return
+      }
     } catch (e) {
-      console.warn('[SOT] Supabase not configured, proceeding offline:', e)
+      console.error('[SOT] Supabase error:', e)
+      setSubmitting(false)
+      alert('Could not save booking. Please check your connection and try again.')
+      return
     }
 
     // Send confirmation email (non-blocking)
