@@ -17,7 +17,8 @@ async function sendMessage(botToken, chat_id, text, reply_markup) {
 }
 
 export default async function handler(req, res) {
-  const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
+  // const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
+  const BOT_TOKEN = '8828633507:AAFlSF4vwgJTsm1qMN5RPcExJzntF_tyRwY'
 
   console.log('[SOT Bot] method:', req.method)
   console.log('[SOT Bot] BOT_TOKEN set:', !!BOT_TOKEN)
