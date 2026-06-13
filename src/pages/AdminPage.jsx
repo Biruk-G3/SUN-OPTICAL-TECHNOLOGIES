@@ -20,7 +20,7 @@ function LoginForm({ onLogin }) {
       const { error: err } = await supabase.auth.signInWithPassword({ email, password })
       if (err) throw err
       onLogin()
-    } catch (err) {
+    } catch {
       setError(t('admin.login.error'))
     } finally {
       setLoading(false)
@@ -30,7 +30,6 @@ function LoginForm({ onLogin }) {
   return (
     <div className="min-h-screen bg-sot-gray flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="text-center mb-8">
           <div className="w-14 h-14 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/30">
             <svg className="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor">
@@ -40,44 +39,21 @@ function LoginForm({ onLogin }) {
           <h1 className="text-2xl font-bold text-sot-dark">{t('admin.login.title')}</h1>
           <p className="text-gray-400 text-sm mt-1">{t('admin.login.subtitle')}</p>
         </div>
-
         <form onSubmit={handleSubmit} className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-5">
           <div>
             <label className="block text-sm font-semibold text-sot-dark mb-2">{t('admin.login.email')}</label>
-            <input
-              type="email"
-              className="input-field"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="admin@sunopticaltechnologies.com"
-              required
-              autoComplete="email"
-            />
+            <input type="email" className="input-field" value={email} onChange={e => setEmail(e.target.value)}
+              placeholder="admin@sunopticaltechnologies.com" required autoComplete="email" />
           </div>
           <div>
             <label className="block text-sm font-semibold text-sot-dark mb-2">{t('admin.login.password')}</label>
-            <input
-              type="password"
-              className="input-field"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="current-password"
-            />
+            <input type="password" className="input-field" value={password} onChange={e => setPassword(e.target.value)}
+              placeholder="••••••••" required autoComplete="current-password" />
           </div>
-
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3">
-              {error}
-            </div>
+            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3">{error}</div>
           )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full py-3.5 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 disabled:opacity-60">
             {loading ? <><div className="spinner w-4 h-4" /> Signing in…</> : t('admin.login.button')}
           </button>
         </form>
@@ -89,22 +65,27 @@ function LoginForm({ onLogin }) {
 // ─── Status badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ status }) {
   const map = {
-    confirmed:  'badge-primary',
-    completed:  'badge-success',
-    cancelled:  'badge-danger',
+    confirmed: 'bg-blue-100 text-blue-700',
+    completed: 'bg-green-100 text-green-700',
+    cancelled: 'bg-red-100 text-red-600',
+    pending:   'bg-yellow-100 text-yellow-700',
   }
-  return <span className={`badge ${map[status] || 'badge-warning'} capitalize`}>{status}</span>
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${map[status] || 'bg-gray-100 text-gray-600'}`}>
+      {status}
+    </span>
+  )
 }
 
-// ─── Bookings tab ─────────────────────────────────────────────────────────────
-function BookingsTab() {
+// ─── Bookings table (shared by both roles) ────────────────────────────────────
+function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
   const { t } = useLanguage()
-  const [bookings, setBookings]       = useState([])
-  const [loading, setLoading]         = useState(true)
-  const [filterBranch, setFilterBranch] = useState('')
+  const [bookings, setBookings]           = useState([])
+  const [loading, setLoading]             = useState(true)
+  const [filterBranch, setFilterBranch]   = useState(forceBranchId || '')
   const [filterService, setFilterService] = useState('')
   const [filterStatus, setFilterStatus]   = useState('')
-  const [updating, setUpdating]       = useState(null)
+  const [updating, setUpdating]           = useState(null)
 
   const fetchBookings = useCallback(async () => {
     setLoading(true)
@@ -112,9 +93,11 @@ function BookingsTab() {
       let query = supabase
         .from('bookings')
         .select('*')
-        .order('created_at', { ascending: false })
+        .order('date', { ascending: true })
+        .order('time_slot', { ascending: true })
 
-      if (filterBranch)  query = query.eq('branch_id', filterBranch)
+      const branchFilter = forceBranchId || filterBranch
+      if (branchFilter)  query = query.eq('branch_id', branchFilter)
       if (filterService) query = query.eq('service', filterService)
       if (filterStatus)  query = query.eq('status', filterStatus)
 
@@ -122,22 +105,24 @@ function BookingsTab() {
       if (error) throw error
       setBookings(data || [])
     } catch (e) {
-      console.warn('[SOT Admin] Could not load bookings:', e)
+      console.error('[SOT Admin] Could not load bookings:', e)
       setBookings([])
     } finally {
       setLoading(false)
     }
-  }, [filterBranch, filterService, filterStatus])
+  }, [forceBranchId, filterBranch, filterService, filterStatus])
 
   useEffect(() => { fetchBookings() }, [fetchBookings])
 
   async function updateStatus(id, newStatus) {
     setUpdating(id)
     try {
-      await supabase.from('bookings').update({ status: newStatus }).eq('id', id)
+      const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', id)
+      if (error) throw error
       setBookings(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b))
     } catch (e) {
-      console.warn('[SOT Admin] Update failed:', e)
+      console.error('[SOT Admin] Update failed:', e)
+      alert('Failed to update status. Please try again.')
     } finally {
       setUpdating(null)
     }
@@ -148,7 +133,14 @@ function BookingsTab() {
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-xl font-bold text-sot-dark">{t('admin.bookings.title')}</h2>
+        <div>
+          <h2 className="text-xl font-bold text-sot-dark">{t('admin.bookings.title')}</h2>
+          {isBranchAdmin && (
+            <p className="text-sm text-gray-400 mt-0.5">
+              Showing bookings for <span className="font-semibold text-primary">{branchName(forceBranchId)}</span>
+            </p>
+          )}
+        </div>
         <button onClick={fetchBookings} className="btn-ghost text-sm py-2 px-4">
           <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
             <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd"/>
@@ -158,18 +150,24 @@ function BookingsTab() {
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-        <select className="input-field text-sm" value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
-          <option value="">All Branches</option>
-          {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
+      <div className={`grid grid-cols-1 gap-3 mb-6 ${isBranchAdmin ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        {/* Branch filter — hidden for branch admins (they only see their branch) */}
+        {!isBranchAdmin && (
+          <select className="input-field text-sm" value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
+            <option value="">All Branches</option>
+            {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        )}
         <select className="input-field text-sm" value={filterService} onChange={e => setFilterService(e.target.value)}>
           <option value="">All Services</option>
           {ALL_SERVICES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
         </select>
+        {/* FIX: added 'pending' to the status filter to match StatusBadge */}
         <select className="input-field text-sm" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
           <option value="">All Statuses</option>
-          {['confirmed', 'completed', 'cancelled'].map(s => <option key={s} value={s} className="capitalize">{s}</option>)}
+          {['pending', 'confirmed', 'completed', 'cancelled'].map(s => (
+            <option key={s} value={s} className="capitalize">{s}</option>
+          ))}
         </select>
       </div>
 
@@ -189,12 +187,13 @@ function BookingsTab() {
       ) : (
         <>
           <p className="text-sm text-gray-400 mb-3">{bookings.length} booking{bookings.length !== 1 ? 's' : ''} found</p>
+
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-100">
             <table className="w-full text-sm">
               <thead className="bg-sot-gray border-b border-gray-100">
                 <tr>
-                  {['Ref', 'Customer', 'Service', 'Branch', 'Date & Time', 'Status', 'Actions'].map(h => (
+                  {['Ref', 'Customer', 'Service', ...(isBranchAdmin ? [] : ['Branch']), 'Date & Time', 'Status', 'Actions'].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -202,13 +201,15 @@ function BookingsTab() {
               <tbody className="divide-y divide-gray-50">
                 {bookings.map(b => (
                   <tr key={b.id} className="hover:bg-sot-gray/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs text-gray-500">{b.booking_ref || b.id?.slice(0,8)}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-500">{b.booking_ref || b.id?.slice(0, 8)}</td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-sot-dark">{b.customer_name}</div>
                       <div className="text-gray-400 text-xs">{b.customer_phone}</div>
                     </td>
                     <td className="px-4 py-3 text-gray-600 capitalize">{b.service?.replace(/_/g, ' ')}</td>
-                    <td className="px-4 py-3 text-gray-600">{branchName(b.branch_id)}</td>
+                    {!isBranchAdmin && (
+                      <td className="px-4 py-3 text-gray-600 text-xs">{branchName(b.branch_id)}</td>
+                    )}
                     <td className="px-4 py-3">
                       <div className="text-sot-dark">{b.date}</div>
                       <div className="text-gray-400 text-xs">{b.time_slot}</div>
@@ -223,6 +224,7 @@ function BookingsTab() {
                           value={b.status}
                           onChange={e => updateStatus(b.id, e.target.value)}
                         >
+                          <option value="pending">Pending</option>
                           <option value="confirmed">Confirmed</option>
                           <option value="completed">Completed</option>
                           <option value="cancelled">Cancelled</option>
@@ -242,14 +244,15 @@ function BookingsTab() {
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div>
                     <div className="font-bold text-sot-dark">{b.customer_name}</div>
-                    <div className="text-xs text-gray-400 font-mono">{b.booking_ref || b.id?.slice(0,8)}</div>
+                    <div className="text-xs text-gray-400 font-mono">{b.booking_ref || b.id?.slice(0, 8)}</div>
                   </div>
                   <StatusBadge status={b.status} />
                 </div>
                 <div className="text-sm text-gray-500 space-y-1 mb-3">
                   <div className="capitalize">{b.service?.replace(/_/g, ' ')}</div>
-                  <div>{branchName(b.branch_id)}</div>
+                  {!isBranchAdmin && <div>{branchName(b.branch_id)}</div>}
                   <div>{b.date} · {b.time_slot}</div>
+                  <div>{b.customer_phone}</div>
                 </div>
                 <select
                   className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 text-sot-dark bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
@@ -257,6 +260,7 @@ function BookingsTab() {
                   onChange={e => updateStatus(b.id, e.target.value)}
                   disabled={updating === b.id}
                 >
+                  <option value="pending">Pending</option>
                   <option value="confirmed">Confirmed</option>
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
@@ -270,27 +274,22 @@ function BookingsTab() {
   )
 }
 
-// ─── Branches tab ─────────────────────────────────────────────────────────────
-function BranchesTab() {
-  const [selected, setSelected] = useState(null)
-
+// ─── Branches overview tab (super admin only) ─────────────────────────────────
+function BranchesTab({ onViewBookings }) {
   return (
     <div>
-      <h2 className="text-xl font-bold text-sot-dark mb-6">Branch Overview</h2>
+      <h2 className="text-xl font-bold text-sot-dark mb-2">Branch Overview</h2>
+      <p className="text-gray-400 text-sm mb-6">Click a branch to view its appointments.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {BRANCHES_DATA.map(branch => (
-          <div
+          <button
             key={branch.id}
-            className={`bg-white rounded-2xl border-2 p-5 cursor-pointer transition-all ${
-              selected === branch.id ? 'border-primary shadow-sm' : 'border-gray-100 hover:border-primary/40'
-            }`}
-            onClick={() => setSelected(selected === branch.id ? null : branch.id)}
+            onClick={() => onViewBookings(branch.id)}
+            className="text-left bg-white rounded-2xl border-2 border-gray-100 hover:border-primary/50 hover:shadow-sm p-5 transition-all group"
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  selected === branch.id ? 'bg-primary text-white' : 'bg-primary/10 text-primary'
-                }`}>
+                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-white transition-all">
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
                   </svg>
@@ -300,35 +299,256 @@ function BranchesTab() {
                   <div className="text-gray-400 text-xs">{branch.address}</div>
                 </div>
               </div>
-              <span className="text-xs bg-sot-gray text-gray-500 px-2 py-1 rounded-full shrink-0">
-                {branch.services?.length || 0} services
-              </span>
-            </div>
-
-            {selected === branch.id && (
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Services Offered</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(branch.services || []).map(s => (
-                    <span key={s} className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full capitalize">
-                      {s.replace(/_/g, ' ')}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-3 flex items-center gap-3 text-xs text-gray-500">
-                  <a href={`tel:${branch.phone}`} className="flex items-center gap-1 hover:text-primary">
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-                    {branch.phone}
-                  </a>
-                </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs bg-sot-gray text-gray-500 px-2 py-1 rounded-full">
+                  {branch.services?.length || 0} services
+                </span>
+                <svg className="w-4 h-4 text-gray-300 group-hover:text-primary transition-colors" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/>
+                </svg>
               </div>
-            )}
-          </div>
+            </div>
+          </button>
         ))}
       </div>
-      <p className="text-xs text-gray-400 mt-4 text-center">
-        To edit branch details, update <code className="bg-gray-100 px-1 rounded">/src/data/branches.js</code> or manage via your Supabase dashboard.
-      </p>
+    </div>
+  )
+}
+
+// ─── Branch bookings drilldown (super admin clicking a branch) ────────────────
+function BranchBookingsTab({ branchId, onBack }) {
+  const branch = BRANCHES_DATA.find(b => b.id === branchId)
+  return (
+    <div>
+      <button onClick={onBack} className="flex items-center gap-2 text-sm text-gray-500 hover:text-primary mb-6 transition-colors">
+        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+          <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd"/>
+        </svg>
+        Back to all branches
+      </button>
+      <div className="flex items-center gap-3 mb-6 pb-6 border-b border-gray-100">
+        <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 className="text-xl font-bold text-sot-dark">{branch?.name}</h2>
+          <p className="text-gray-400 text-sm">{branch?.address}</p>
+        </div>
+      </div>
+      <BookingsTab forceBranchId={branchId} isBranchAdmin={false} />
+    </div>
+  )
+}
+
+// ─── Sub-admin management tab (super admin only) ──────────────────────────────
+function SubAdminsTab() {
+  const [subAdmins, setSubAdmins]   = useState([])
+  const [loading, setLoading]       = useState(true)
+  const [showForm, setShowForm]     = useState(false)
+  // FIX: added userId to initial formData, removed unused password field
+  const [formData, setFormData]     = useState({ userId: '', email: '', branchId: '' })
+  const [formError, setFormError]   = useState(null)
+  const [creating, setCreating]     = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+
+  const fetchSubAdmins = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('branch_admins')
+        .select('id, user_id, branch_id, created_at')
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      setSubAdmins(data || [])
+    } catch (e) {
+      console.error('[SOT Admin] Could not load sub-admins:', e)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchSubAdmins() }, [fetchSubAdmins])
+
+  // FIX: replaced broken createSubAdmin (used server-only auth.admin API) with
+  //      assignSubAdmin that simply inserts the UID into branch_admins.
+  //      The outer placeholder stub has been removed entirely.
+  async function assignSubAdmin(e) {
+    e.preventDefault()
+    const uid = formData.userId?.trim()
+    if (!uid || !formData.branchId) {
+      setFormError('User UID and branch are required.')
+      return
+    }
+    // Basic UUID format check
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    if (!uuidRegex.test(uid)) {
+      setFormError('User UID does not look like a valid UUID. Copy it exactly from Supabase.')
+      return
+    }
+    setCreating(true)
+    setFormError(null)
+    try {
+      const { error } = await supabase
+        .from('branch_admins')
+        .insert([{ user_id: uid, branch_id: formData.branchId }])
+      if (error) {
+        // Surface duplicate-key errors in a friendly way
+        if (error.code === '23505') throw new Error('This user is already assigned to a branch.')
+        throw error
+      }
+      setFormData({ userId: '', email: '', branchId: '' })
+      setShowForm(false)
+      await fetchSubAdmins()
+    } catch (e) {
+      setFormError(e.message || 'Failed to assign admin.')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function removeSubAdmin(id) {
+    if (!confirm('Remove this branch admin? They will lose access immediately.')) return
+    setDeletingId(id)
+    try {
+      const { error } = await supabase.from('branch_admins').delete().eq('id', id)
+      if (error) throw error
+      setSubAdmins(prev => prev.filter(a => a.id !== id))
+    } catch (e) {
+      console.error('[SOT Admin] Delete failed:', e)
+      alert('Failed to remove admin. Please try again.')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const branchName = (id) => BRANCHES_DATA.find(b => b.id === id)?.name || id
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-xl font-bold text-sot-dark">Branch Admins</h2>
+          <p className="text-gray-400 text-sm mt-0.5">Each branch admin can only see and manage their own branch.</p>
+        </div>
+        <button
+          onClick={() => { setShowForm(!showForm); setFormError(null) }}
+          className="btn-primary text-sm py-2.5 px-5"
+        >
+          {showForm ? 'Cancel' : '+ Add Admin'}
+        </button>
+      </div>
+
+      {/* Create / assign form */}
+      {showForm && (
+        <div className="bg-sot-gray rounded-2xl border border-gray-200 p-6 mb-6">
+          <h3 className="font-bold text-sot-dark mb-4">Assign Branch Admin</h3>
+
+          <div className="bg-blue-50 border border-blue-200 text-blue-700 text-sm rounded-xl px-4 py-3 mb-4 leading-relaxed">
+            <strong>How to create a branch admin:</strong><br/>
+            1. Go to <strong>Supabase Dashboard → Authentication → Users → Add user</strong><br/>
+            2. Create the user with their email &amp; password<br/>
+            3. Copy their <strong>User UID</strong> and paste it below to assign them to a branch.
+          </div>
+
+          <form onSubmit={assignSubAdmin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold text-sot-dark mb-1.5">
+                User UID <span className="text-gray-400 font-normal">(from Supabase Auth)</span>
+              </label>
+              <input
+                type="text"
+                className="input-field font-mono text-sm"
+                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                value={formData.userId}
+                onChange={e => setFormData(prev => ({ ...prev, userId: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-sot-dark mb-1.5">
+                Email <span className="text-gray-400 font-normal">(for your reference only)</span>
+              </label>
+              <input
+                type="email"
+                className="input-field"
+                placeholder="branchadmin@sunopticaltechnologies.com"
+                value={formData.email}
+                onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-sot-dark mb-1.5">Assign to Branch</label>
+              <select
+                className="input-field"
+                value={formData.branchId}
+                onChange={e => setFormData(prev => ({ ...prev, branchId: e.target.value }))}
+              >
+                <option value="">Select a branch…</option>
+                {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+            {formError && (
+              <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3">{formError}</div>
+            )}
+            <button type="submit" disabled={creating} className="btn-primary disabled:opacity-60">
+              {creating ? <><div className="spinner w-4 h-4" /> Assigning…</> : 'Assign to Branch'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Sub-admins list */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12 gap-3 text-gray-400">
+          <div className="spinner w-5 h-5" />
+          <span>Loading admins…</span>
+        </div>
+      ) : subAdmins.length === 0 ? (
+        <div className="text-center py-16 text-gray-400">
+          <svg className="w-12 h-12 mx-auto mb-3 text-gray-200" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+          </svg>
+          <p className="font-medium">No branch admins yet</p>
+          <p className="text-sm mt-1">Add your first branch admin above</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {subAdmins.map(admin => (
+            <div key={admin.id} className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                  </svg>
+                </div>
+                <div>
+                  <div className="font-semibold text-sot-dark text-sm">{branchName(admin.branch_id)}</div>
+                  <div className="text-xs text-gray-400 font-mono">{admin.user_id?.slice(0, 16)}…</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full font-medium">
+                  Branch Admin
+                </span>
+                <button
+                  onClick={() => removeSubAdmin(admin.id)}
+                  disabled={deletingId === admin.id}
+                  className="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors disabled:opacity-50"
+                  title="Remove admin"
+                >
+                  {deletingId === admin.id
+                    ? <div className="spinner w-4 h-4" />
+                    : <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"/>
+                      </svg>
+                  }
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -337,9 +557,7 @@ function BranchesTab() {
 function StatCard({ icon, label, value, color }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${color}`}>
-        {icon}
-      </div>
+      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${color}`}>{icon}</div>
       <div className="text-2xl font-bold text-sot-dark">{value}</div>
       <div className="text-sm text-gray-400 mt-0.5">{label}</div>
     </div>
@@ -349,11 +567,15 @@ function StatCard({ icon, label, value, color }) {
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { t } = useLanguage()
-  const [session, setSession] = useState(null)
-  const [checkingAuth, setCheckingAuth] = useState(true)
-  const [activeTab, setActiveTab] = useState('bookings')
-  const [stats, setStats] = useState({ total: 0, confirmed: 0, completed: 0, cancelled: 0 })
+  const [session, setSession]                 = useState(null)
+  const [checkingAuth, setCheckingAuth]       = useState(true)
+  const [role, setRole]                       = useState(null)  // 'super' | 'branch'
+  const [branchAdminData, setBranchAdminData] = useState(null) // { branch_id }
+  const [activeTab, setActiveTab]             = useState('bookings')
+  const [selectedBranch, setSelectedBranch]   = useState(null)
+  const [stats, setStats]                     = useState({ total: 0, confirmed: 0, completed: 0, cancelled: 0 })
 
+  // ── Auth listener ──────────────────────────────────────────────────────────
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
@@ -361,13 +583,39 @@ export default function AdminPage() {
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
+      if (!session) { setRole(null); setBranchAdminData(null) }
     })
     return () => subscription.unsubscribe()
   }, [])
 
+  // ── Role detection ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!session) return
-    supabase.from('bookings').select('status').then(({ data }) => {
+    supabase
+      .from('branch_admins')
+      .select('branch_id')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          setRole('branch')
+          setBranchAdminData(data)
+          setActiveTab('bookings')
+        } else {
+          setRole('super')
+          setActiveTab('bookings')
+        }
+      })
+  }, [session])
+
+  // ── Stats ──────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!session || !role) return
+    let query = supabase.from('bookings').select('status, branch_id')
+    if (role === 'branch' && branchAdminData) {
+      query = query.eq('branch_id', branchAdminData.branch_id)
+    }
+    query.then(({ data }) => {
       if (!data) return
       setStats({
         total:     data.length,
@@ -376,13 +624,13 @@ export default function AdminPage() {
         cancelled: data.filter(b => b.status === 'cancelled').length,
       })
     })
-  }, [session])
+  }, [session, role, branchAdminData])
 
   async function logout() {
     await supabase.auth.signOut()
   }
 
-  if (checkingAuth) {
+  if (checkingAuth || (session && !role)) {
     return (
       <div className="min-h-screen bg-sot-gray flex items-center justify-center">
         <div className="spinner w-8 h-8" />
@@ -390,14 +638,20 @@ export default function AdminPage() {
     )
   }
 
-  if (!session) {
-    return <LoginForm onLogin={() => {}} />
-  }
+  if (!session) return <LoginForm onLogin={() => {}} />
 
-  const tabs = [
-    { id: 'bookings', label: t('admin.nav.bookings'), icon: '📋' },
-    { id: 'branches', label: t('admin.nav.branches'), icon: '📍' },
+  // ── Tab config by role ─────────────────────────────────────────────────────
+  const superAdminTabs = [
+    { id: 'bookings',   label: t('admin.nav.bookings'), icon: '📋' },
+    { id: 'branches',   label: t('admin.nav.branches'), icon: '📍' },
+    { id: 'subadmins',  label: 'Branch Admins',         icon: '👥' },
   ]
+  const branchAdminTabs = [
+    { id: 'bookings', label: t('admin.nav.bookings'), icon: '📋' },
+  ]
+  const tabs = role === 'super' ? superAdminTabs : branchAdminTabs
+
+  const branchName = BRANCHES_DATA.find(b => b.id === branchAdminData?.branch_id)?.name
 
   return (
     <>
@@ -418,16 +672,30 @@ export default function AdminPage() {
                 </svg>
               </div>
               <div>
-                <div className="font-bold text-sot-dark text-sm leading-tight">SOT Admin</div>
+                <div className="font-bold text-sot-dark text-sm leading-tight">
+                  SOT {role === 'branch' ? `${branchName || 'Branch'} Admin` : 'Super Admin'}
+                </div>
                 <div className="text-xs text-gray-400 leading-tight hidden sm:block">{session.user.email}</div>
               </div>
             </div>
-            <button onClick={logout} className="btn-ghost text-sm py-2 px-4 text-red-500 hover:bg-red-50">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
-              </svg>
-              {t('admin.nav.logout')}
-            </button>
+            <div className="flex items-center gap-2">
+              {role === 'super' && (
+                <span className="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full font-semibold hidden sm:block">
+                  Super Admin
+                </span>
+              )}
+              {role === 'branch' && branchName && (
+                <span className="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full font-semibold hidden sm:block">
+                  {branchName}
+                </span>
+              )}
+              <button onClick={logout} className="btn-ghost text-sm py-2 px-4 text-red-500 hover:bg-red-50">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                {t('admin.nav.logout')}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -440,11 +708,11 @@ export default function AdminPage() {
               label="Total Bookings" value={stats.total} color="bg-primary/10"
             />
             <StatCard
-              icon={<svg className="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>}
+              icon={<svg className="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>}
               label="Confirmed" value={stats.confirmed} color="bg-blue-50"
             />
             <StatCard
-              icon={<svg className="w-5 h-5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>}
+              icon={<svg className="w-5 h-5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>}
               label="Completed" value={stats.completed} color="bg-green-50"
             />
             <StatCard
@@ -458,7 +726,7 @@ export default function AdminPage() {
             {tabs.map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => { setActiveTab(tab.id); setSelectedBranch(null) }}
                 className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                   activeTab === tab.id
                     ? 'bg-primary text-white shadow-sm'
@@ -473,8 +741,21 @@ export default function AdminPage() {
 
           {/* Tab content */}
           <div className="bg-white rounded-3xl border border-gray-100 p-6 md:p-8 shadow-sm">
-            {activeTab === 'bookings' && <BookingsTab />}
-            {activeTab === 'branches' && <BranchesTab />}
+            {activeTab === 'bookings' && role === 'branch' && (
+              <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} />
+            )}
+            {activeTab === 'bookings' && role === 'super' && (
+              <BookingsTab forceBranchId={null} isBranchAdmin={false} />
+            )}
+
+            {activeTab === 'branches' && !selectedBranch && (
+              <BranchesTab onViewBookings={(branchId) => setSelectedBranch(branchId)} />
+            )}
+            {activeTab === 'branches' && selectedBranch && (
+              <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} />
+            )}
+
+            {activeTab === 'subadmins' && <SubAdminsTab />}
           </div>
 
         </div>
