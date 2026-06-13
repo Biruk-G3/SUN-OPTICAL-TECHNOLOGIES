@@ -1,11 +1,8 @@
 // /api/telegram.js — SOT Telegram Bot Webhook (Vercel Serverless Function)
-// Receives all updates sent to the bot and responds accordingly.
-// NEVER expose TELEGRAM_BOT_TOKEN — this runs server-side only.
 
 const BOOKING_URL = 'https://www.sunopticaltechnologies.com/booking'
 const BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN
 
-// ─── Send a message via Telegram Bot API ─────────────────────────────────────
 async function sendMessage(chat_id, text, reply_markup) {
   const body = { chat_id, text, parse_mode: 'Markdown' }
   if (reply_markup) body.reply_markup = reply_markup
@@ -15,17 +12,20 @@ async function sendMessage(chat_id, text, reply_markup) {
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify(body),
   })
-  return res.json()
+  const data = await res.json()
+  console.log('[SOT Bot] sendMessage response:', JSON.stringify(data))
+  return data
 }
 
-// ─── Main handler ─────────────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  // Only accept POST from Telegram
+  console.log('[SOT Bot] Request received, method:', req.method)
+  console.log('[SOT Bot] BOT_TOKEN set:', !!BOT_TOKEN)
+  console.log('[SOT Bot] Body:', JSON.stringify(req.body))
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  // Guard: ensure bot token is configured
   if (!BOT_TOKEN) {
     console.error('[SOT Bot] TELEGRAM_BOT_TOKEN is not set')
     return res.status(500).json({ error: 'Bot not configured' })
@@ -35,7 +35,8 @@ export default async function handler(req, res) {
     const update = req.body
     const message = update?.message
 
-    // Ignore non-message updates (callback_query, inline_query, etc.)
+    console.log('[SOT Bot] message:', JSON.stringify(message))
+
     if (!message) {
       return res.status(200).json({ ok: true })
     }
@@ -44,7 +45,8 @@ export default async function handler(req, res) {
     const text      = message.text || ''
     const firstName = message.from?.first_name || 'there'
 
-    // ── /start command ────────────────────────────────────────────────────────
+    console.log('[SOT Bot] chat_id:', chat_id, 'text:', text)
+
     if (text.startsWith('/start')) {
       await sendMessage(
         chat_id,
@@ -61,33 +63,25 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true })
     }
 
-    // ── /help command ─────────────────────────────────────────────────────────
     if (text.startsWith('/help')) {
       await sendMessage(
         chat_id,
-        `*Sun Optical Technologies — Help*\n\n📅 *Book an appointment* — tap the button below\n📞 *Call us* — +251 911 22 00 04\n🌐 *Website* — [sunopticaltechnologies.com](https://www.sunopticaltechnologies.com)\n\nWe have 14 branches across Addis Ababa, offering:\n• Eye exams\n• Prescription lenses & frames\n• Contact lenses\n• Pediatric eye care\n• Low vision care\n• Post-surgery follow-up`,
+        `*Sun Optical Technologies — Help*\n\n📅 *Book an appointment* — tap the button below\n📞 *Call us* — +251 911 22 00 04`,
         {
           inline_keyboard: [[
-            {
-              text: '📅 Book Appointment',
-              web_app: { url: BOOKING_URL },
-            },
+            { text: '📅 Book Appointment', web_app: { url: BOOKING_URL } },
           ]],
         }
       )
       return res.status(200).json({ ok: true })
     }
 
-    // ── Any other message ─────────────────────────────────────────────────────
     await sendMessage(
       chat_id,
-      `Hi ${firstName}! 👋\n\nI'm the SOT booking assistant. I can help you book an eye care appointment.\n\nTap the button below to open our booking system 👇`,
+      `Hi ${firstName}! 👋\n\nI'm the SOT booking assistant. Tap the button below to book an appointment 👇`,
       {
         inline_keyboard: [[
-          {
-            text: '📅 Book Appointment',
-            web_app: { url: BOOKING_URL },
-          },
+          { text: '📅 Book Appointment', web_app: { url: BOOKING_URL } },
         ]],
       }
     )
@@ -96,7 +90,6 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error('[SOT Bot] Webhook error:', err)
-    // Always return 200 to Telegram — otherwise it will retry endlessly
     return res.status(200).json({ ok: true })
   }
 }
