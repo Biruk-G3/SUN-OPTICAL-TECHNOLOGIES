@@ -261,10 +261,10 @@ function AnalyticsTab({ forceBranchId = null }) {
     <div>
       {/* Header + range picker */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
+        {/* <div>
           <h2 className="text-lg font-bold text-gray-900">Analytics</h2>
           <p className="text-sm text-gray-400 mt-0.5">Insights across all bookings and branches</p>
-        </div>
+        </div> */}
         <select
           value={range}
           onChange={e => setRange(e.target.value)}
