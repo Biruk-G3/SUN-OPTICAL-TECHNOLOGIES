@@ -3,31 +3,29 @@ import { Helmet } from 'react-helmet-async'
 import { useLanguage } from '../hooks/useLanguage'
 import { supabase } from '../lib/supabase'
 import { branches as BRANCHES_DATA, ALL_SERVICES } from '../data/branches'
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line, Legend,
+} from 'recharts'
 
-// ─── Design tokens ────────────────────────────────────────────────────────────
-// Sidebar width: 240px desktop, collapsible on mobile
-// Surface: white cards on #F7F8FA background
-// Accent: primary brand color (inherited from Tailwind config)
-// Typography: system font stack, tight tracking on headings
-
-// ─── Icons (inline SVG helpers) ───────────────────────────────────────────────
+// ─── Icons ────────────────────────────────────────────────────────────────────
 const Icon = {
-  eye:       <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>,
-  calendar:  <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>,
-  check:     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>,
-  checkCircle:<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>,
-  x:         <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/>,
-  pin:       <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>,
-  users:     <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>,
-  user:      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>,
-  logout:    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>,
-  refresh:   <><path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd"/></>,
-  trash:     <><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"/></>,
-  chevronR:  <><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/></>,
-  chevronL:  <><path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd"/></>,
-  menu:      <path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd"/>,
-  plus:      <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/>,
-  checkSuccess: <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>,
+  eye:         <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>,
+  calendar:    <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>,
+  check:       <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>,
+  checkCircle: <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>,
+  x:           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/>,
+  pin:         <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>,
+  users:       <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>,
+  logout:      <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>,
+  refresh:     <><path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd"/></>,
+  trash:       <><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd"/></>,
+  chevronR:    <><path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/></>,
+  chevronL:    <><path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd"/></>,
+  menu:        <path fillRule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd"/>,
+  plus:        <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/>,
+  checkSuccess:<path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>,
+  chart:       <path d="M5 12H3v9h2v-9zm4-5H7v14h2V7zm4 3h-2v11h2V10zm4-7h-2v18h2V3z"/>,
 }
 
 function Ico({ d, size = 'w-5 h-5', vb = '0 0 24 24' }) {
@@ -35,6 +33,25 @@ function Ico({ d, size = 'w-5 h-5', vb = '0 0 24 24' }) {
     <svg className={size} viewBox={vb} fill="currentColor">
       {typeof d === 'string' ? <path d={d} /> : d}
     </svg>
+  )
+}
+
+// ─── Palette for charts ───────────────────────────────────────────────────────
+const CHART_COLORS = ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f43f5e', '#a78bfa', '#fb923c', '#34d399']
+const STATUS_COLORS = { confirmed: '#3b82f6', completed: '#10b981', cancelled: '#ef4444', pending: '#f59e0b' }
+
+// ─── Custom tooltip ───────────────────────────────────────────────────────────
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="bg-gray-900 text-white text-xs rounded-xl px-3 py-2 shadow-xl">
+      {label && <p className="font-semibold mb-1 text-gray-300">{label}</p>}
+      {payload.map((p, i) => (
+        <p key={i} style={{ color: p.color || p.fill || '#fff' }}>
+          {p.name}: <span className="font-bold">{p.value}</span>
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -59,7 +76,6 @@ function LoginForm({ onLogin }) {
 
   return (
     <div className="min-h-screen flex" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f172a 100%)' }}>
-      {/* Left panel */}
       <div className="hidden lg:flex flex-col justify-between w-[440px] p-12 border-r border-white/5">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center">
@@ -69,17 +85,11 @@ function LoginForm({ onLogin }) {
         </div>
         <div>
           <p className="text-white/30 text-xs uppercase tracking-widest mb-4 font-semibold">Operations Portal</p>
-          <h2 className="text-3xl font-bold text-white leading-snug mb-3">
-            Manage bookings<br />across all branches
-          </h2>
-          <p className="text-white/40 text-sm leading-relaxed">
-            Real-time appointment tracking, branch-level access control, and full booking lifecycle management.
-          </p>
+          <h2 className="text-3xl font-bold text-white leading-snug mb-3">Manage bookings<br />across all branches</h2>
+          <p className="text-white/40 text-sm leading-relaxed">Real-time appointment tracking, branch-level access control, and full booking lifecycle management.</p>
         </div>
         <p className="text-white/20 text-xs">© {new Date().getFullYear()} Sun Optical Technologies</p>
       </div>
-
-      {/* Right panel */}
       <div className="flex-1 flex items-center justify-center px-6">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
@@ -90,35 +100,21 @@ function LoginForm({ onLogin }) {
           </div>
           <h1 className="text-2xl font-bold text-white mb-1">{t('admin.login.title')}</h1>
           <p className="text-white/40 text-sm mb-8">{t('admin.login.subtitle')}</p>
-
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">
-                {t('admin.login.email')}
-              </label>
-              <input
-                type="email" value={email} onChange={e => setEmail(e.target.value)}
+              <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('admin.login.email')}</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="admin@sunopticaltechnologies.com" required autoComplete="email"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 text-sm focus:outline-none focus:border-primary focus:bg-white/8 transition-all"
-              />
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 text-sm focus:outline-none focus:border-primary transition-all" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">
-                {t('admin.login.password')}
-              </label>
-              <input
-                type="password" value={password} onChange={e => setPassword(e.target.value)}
+              <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('admin.login.password')}</label>
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••" required autoComplete="current-password"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 text-sm focus:outline-none focus:border-primary focus:bg-white/8 transition-all"
-              />
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 text-sm focus:outline-none focus:border-primary transition-all" />
             </div>
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-xl px-4 py-3">{error}</div>
-            )}
-            <button
-              type="submit" disabled={loading}
-              className="w-full btn-primary py-3.5 rounded-xl font-semibold text-sm disabled:opacity-50 mt-2"
-            >
+            {error && <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-xl px-4 py-3">{error}</div>}
+            <button type="submit" disabled={loading} className="w-full btn-primary py-3.5 rounded-xl font-semibold text-sm disabled:opacity-50">
               {loading ? <span className="flex items-center justify-center gap-2"><div className="spinner w-4 h-4"/>Signing in…</span> : t('admin.login.button')}
             </button>
           </form>
@@ -136,12 +132,7 @@ function StatusBadge({ status }) {
     cancelled: 'bg-red-50 text-red-600 ring-1 ring-red-200',
     pending:   'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
   }
-  const dots = {
-    confirmed: 'bg-blue-500',
-    completed: 'bg-emerald-500',
-    cancelled: 'bg-red-500',
-    pending:   'bg-amber-500',
-  }
+  const dots = { confirmed: 'bg-blue-500', completed: 'bg-emerald-500', cancelled: 'bg-red-500', pending: 'bg-amber-500' }
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${styles[status] || 'bg-gray-50 text-gray-600 ring-1 ring-gray-200'}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${dots[status] || 'bg-gray-400'}`} />
@@ -151,26 +142,311 @@ function StatusBadge({ status }) {
 }
 
 // ─── Stat card ────────────────────────────────────────────────────────────────
-function StatCard({ label, value, icon, accent, trend }) {
+function StatCard({ label, value, icon, accent }) {
   return (
     <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-start justify-between mb-4">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${accent}`}>
-          {icon}
-        </div>
-        {trend != null && (
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
-            {trend >= 0 ? '↑' : '↓'} {Math.abs(trend)}%
-          </span>
-        )}
-      </div>
+      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${accent}`}>{icon}</div>
       <div className="text-3xl font-bold text-gray-900 tracking-tight mb-0.5">{value}</div>
       <div className="text-xs font-medium text-gray-400 uppercase tracking-wider">{label}</div>
     </div>
   )
 }
 
-// ─── Bookings tab ─────────────────────────────────────────────────────────────
+// ─── Analytics Tab ────────────────────────────────────────────────────────────
+function AnalyticsTab({ forceBranchId = null }) {
+  const [data, setData]       = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [range, setRange]     = useState('30') // days
+
+  const fetchAnalytics = useCallback(async () => {
+    setLoading(true)
+    try {
+      let query = supabase.from('bookings').select('branch_id, service, status, date, created_at')
+      if (forceBranchId) query = query.eq('branch_id', forceBranchId)
+
+      // Date range filter
+      if (range !== 'all') {
+        const since = new Date()
+        since.setDate(since.getDate() - parseInt(range))
+        query = query.gte('date', since.toISOString().split('T')[0])
+      }
+
+      const { data: rows, error } = await query
+      if (error) throw error
+
+      // ── Bookings per branch ──
+      const branchMap = {}
+      rows.forEach(r => {
+        const name = BRANCHES_DATA.find(b => b.id === r.branch_id)?.name || r.branch_id
+        branchMap[name] = (branchMap[name] || 0) + 1
+      })
+      const byBranch = Object.entries(branchMap)
+        .map(([name, count]) => ({ name: name.replace('Sun Optical ', ''), count }))
+        .sort((a, b) => b.count - a.count)
+
+      // ── Bookings per service ──
+      const serviceMap = {}
+      rows.forEach(r => {
+        const name = r.service?.replace(/_/g, ' ') || 'Unknown'
+        serviceMap[name] = (serviceMap[name] || 0) + 1
+      })
+      const byService = Object.entries(serviceMap)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8)
+
+      // ── Status breakdown ──
+      const statusMap = {}
+      rows.forEach(r => { statusMap[r.status] = (statusMap[r.status] || 0) + 1 })
+      const byStatus = Object.entries(statusMap).map(([name, value]) => ({ name, value }))
+
+      // ── Bookings over time (by week) ──
+      const weekMap = {}
+      rows.forEach(r => {
+        if (!r.date) return
+        const d = new Date(r.date)
+        // Monday of that week
+        const day = d.getDay()
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1)
+        const monday = new Date(d.setDate(diff))
+        const key = monday.toISOString().split('T')[0]
+        weekMap[key] = (weekMap[key] || 0) + 1
+      })
+      const overTime = Object.entries(weekMap)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, bookings]) => ({ date: date.slice(5), bookings })) // MM-DD
+
+      // ── Peak booking day ──
+      const dayMap = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 }
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      rows.forEach(r => {
+        if (!r.date) return
+        const d = new Date(r.date)
+        dayMap[dayNames[d.getDay()]]++
+      })
+      const byDay = Object.entries(dayMap).map(([day, count]) => ({ day, count }))
+
+      setData({ byBranch, byService, byStatus, overTime, byDay, total: rows.length })
+    } catch (e) {
+      console.error('[SOT Analytics]', e)
+    } finally { setLoading(false) }
+  }, [forceBranchId, range])
+
+  useEffect(() => { fetchAnalytics() }, [fetchAnalytics])
+
+  const cardCls = 'bg-white rounded-2xl border border-gray-100 shadow-sm p-6'
+
+  if (loading) return (
+    <div className="flex items-center justify-center py-24 gap-3 text-gray-300">
+      <div className="spinner w-6 h-6" />
+      <span className="text-sm">Crunching the numbers…</span>
+    </div>
+  )
+
+  if (!data || data.total === 0) return (
+    <div className="text-center py-24">
+      <div className="w-14 h-14 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <Ico d={Icon.chart} size="w-7 h-7" />
+      </div>
+      <p className="font-semibold text-gray-700 mb-1">No data yet</p>
+      <p className="text-sm text-gray-400">Analytics will appear once bookings come in</p>
+    </div>
+  )
+
+  const topBranch  = data.byBranch[0]
+  const topService = data.byService[0]
+  const topDay     = [...data.byDay].sort((a, b) => b.count - a.count)[0]
+
+  return (
+    <div>
+      {/* Header + range picker */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">Analytics</h2>
+          <p className="text-sm text-gray-400 mt-0.5">Insights across all bookings and branches</p>
+        </div>
+        <select
+          value={range}
+          onChange={e => setRange(e.target.value)}
+          className="bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+        >
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+
+      {/* Insight pills */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        {topBranch && (
+          <div className="bg-indigo-50 border border-indigo-100 rounded-2xl px-5 py-4 flex items-center gap-4">
+            <div className="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center shrink-0 text-indigo-600">
+              <Ico d={Icon.pin} size="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-0.5">Busiest Branch</p>
+              <p className="font-bold text-indigo-900 text-sm">{topBranch.name}</p>
+              <p className="text-xs text-indigo-500">{topBranch.count} bookings</p>
+            </div>
+          </div>
+        )}
+        {topService && (
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl px-5 py-4 flex items-center gap-4">
+            <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center shrink-0 text-emerald-600">
+              <Ico d={Icon.checkCircle} size="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-0.5">Top Service</p>
+              <p className="font-bold text-emerald-900 text-sm capitalize">{topService.name}</p>
+              <p className="text-xs text-emerald-500">{topService.count} bookings</p>
+            </div>
+          </div>
+        )}
+        {topDay && (
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl px-5 py-4 flex items-center gap-4">
+            <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center shrink-0 text-amber-600">
+              <Ico d={Icon.calendar} size="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-0.5">Peak Day</p>
+              <p className="font-bold text-amber-900 text-sm">{topDay.day}urday</p>
+              <p className="text-xs text-amber-500">{topDay.count} bookings avg</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Charts grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        {/* Bookings over time */}
+        <div className={`${cardCls} lg:col-span-2`}>
+          <h3 className="font-bold text-gray-900 mb-1">Bookings Over Time</h3>
+          <p className="text-xs text-gray-400 mb-5">Weekly booking volume</p>
+          {data.overTime.length < 2 ? (
+            <p className="text-sm text-gray-400 text-center py-8">Not enough data yet — check back after more bookings come in.</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={data.overTime} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Line type="monotone" dataKey="bookings" stroke="#6366f1" strokeWidth={2.5}
+                  dot={{ fill: '#6366f1', r: 3 }} activeDot={{ r: 5 }} name="Bookings" />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* Bookings by branch */}
+        <div className={cardCls}>
+          <h3 className="font-bold text-gray-900 mb-1">Bookings by Branch</h3>
+          <p className="text-xs text-gray-400 mb-5">Which location is busiest</p>
+          {data.byBranch.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-8">No data</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={data.byBranch} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar dataKey="count" name="Bookings" radius={[0, 6, 6, 0]}>
+                  {data.byBranch.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* Status breakdown */}
+        <div className={cardCls}>
+          <h3 className="font-bold text-gray-900 mb-1">Status Breakdown</h3>
+          <p className="text-xs text-gray-400 mb-5">Confirmed vs completed vs cancelled</p>
+          {data.byStatus.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-8">No data</p>
+          ) : (
+            <div className="flex items-center gap-6">
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie data={data.byStatus} cx="50%" cy="50%" innerRadius={50} outerRadius={80}
+                    dataKey="value" nameKey="name" paddingAngle={3}>
+                    {data.byStatus.map((entry, i) => (
+                      <Cell key={i} fill={STATUS_COLORS[entry.name] || CHART_COLORS[i]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<ChartTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="space-y-2 shrink-0">
+                {data.byStatus.map((s, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: STATUS_COLORS[s.name] || CHART_COLORS[i] }} />
+                    <span className="text-gray-500 capitalize">{s.name}</span>
+                    <span className="font-bold text-gray-800 ml-auto pl-3">{s.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Top services */}
+        <div className={cardCls}>
+          <h3 className="font-bold text-gray-900 mb-1">Top Services</h3>
+          <p className="text-xs text-gray-400 mb-5">Most booked services</p>
+          {data.byService.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-8">No data</p>
+          ) : (
+            <div className="space-y-3">
+              {data.byService.map((s, i) => {
+                const pct = Math.round((s.count / data.total) * 100)
+                return (
+                  <div key={i}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium text-gray-700 capitalize truncate pr-2">{s.name}</span>
+                      <span className="text-xs font-bold text-gray-500 shrink-0">{s.count} <span className="text-gray-300 font-normal">({pct}%)</span></span>
+                    </div>
+                    <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{ width: `${pct}%`, background: CHART_COLORS[i % CHART_COLORS.length] }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Bookings by day of week */}
+        <div className={cardCls}>
+          <h3 className="font-bold text-gray-900 mb-1">Busiest Days</h3>
+          <p className="text-xs text-gray-400 mb-5">Booking volume by day of week</p>
+          <ResponsiveContainer width="100%" height={180}>
+            <BarChart data={data.byDay} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <Tooltip content={<ChartTooltip />} />
+              <Bar dataKey="count" name="Bookings" radius={[4, 4, 0, 0]}>
+                {data.byDay.map((entry, i) => (
+                  <Cell key={i} fill={entry.count === Math.max(...data.byDay.map(d => d.count)) ? '#6366f1' : '#e0e7ff'} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+      </div>
+    </div>
+  )
+}
+
+// ─── Bookings Tab ─────────────────────────────────────────────────────────────
 function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
   const { t } = useLanguage()
   const [bookings, setBookings]           = useState([])
@@ -193,10 +469,8 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
       const { data, error } = await query
       if (error) throw error
       setBookings(data || [])
-    } catch (e) {
-      console.error('[SOT Admin] bookings:', e)
-      setBookings([])
-    } finally { setLoading(false) }
+    } catch (e) { console.error('[SOT] bookings:', e); setBookings([]) }
+    finally { setLoading(false) }
   }, [forceBranchId, filterBranch, filterService, filterStatus])
 
   useEffect(() => { fetchBookings() }, [fetchBookings])
@@ -207,131 +481,81 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
       const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', id)
       if (error) throw error
       setBookings(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b))
-    } catch (e) {
-      console.error('[SOT Admin] update:', e)
-      alert('Failed to update. Please try again.')
-    } finally { setUpdating(null) }
+    } catch (e) { console.error('[SOT] update:', e); alert('Failed to update.') }
+    finally { setUpdating(null) }
   }
 
   const branchName = (id) => BRANCHES_DATA.find(b => b.id === id)?.name || id
-
-  const filterSelect = 'w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer'
+  const sel = 'w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer'
 
   return (
     <div>
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-lg font-bold text-gray-900">{t('admin.bookings.title')}</h2>
-          {isBranchAdmin && (
-            <p className="text-sm text-gray-400 mt-0.5">
-              Filtered to <span className="font-semibold text-primary">{branchName(forceBranchId)}</span>
-            </p>
-          )}
+          {isBranchAdmin && <p className="text-sm text-gray-400 mt-0.5">Filtered to <span className="font-semibold text-primary">{branchName(forceBranchId)}</span></p>}
         </div>
-        <button
-          onClick={fetchBookings}
-          className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 transition-all"
-        >
-          <Ico d={Icon.refresh} size="w-4 h-4" vb="0 0 20 20" />
-          Refresh
+        <button onClick={fetchBookings} className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 transition-all">
+          <Ico d={Icon.refresh} size="w-4 h-4" vb="0 0 20 20" /> Refresh
         </button>
       </div>
 
-      {/* Filters */}
       <div className={`grid grid-cols-1 gap-3 mb-6 ${isBranchAdmin ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
         {!isBranchAdmin && (
-          <div className="relative">
-            <select className={filterSelect} value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
-              <option value="">All Branches</option>
-              {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
+          <select className={sel} value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
+            <option value="">All Branches</option>
+            {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
         )}
-        <div className="relative">
-          <select className={filterSelect} value={filterService} onChange={e => setFilterService(e.target.value)}>
-            <option value="">All Services</option>
-            {ALL_SERVICES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-          </select>
-        </div>
-        <div className="relative">
-          <select className={filterSelect} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-            <option value="">All Statuses</option>
-            {['pending', 'confirmed', 'completed', 'cancelled'].map(s => (
-              <option key={s} value={s} className="capitalize">{s}</option>
-            ))}
-          </select>
-        </div>
+        <select className={sel} value={filterService} onChange={e => setFilterService(e.target.value)}>
+          <option value="">All Services</option>
+          {ALL_SERVICES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+        </select>
+        <select className={sel} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+          <option value="">All Statuses</option>
+          {['pending','confirmed','completed','cancelled'].map(s => <option key={s} value={s} className="capitalize">{s}</option>)}
+        </select>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20 gap-3 text-gray-300">
-          <div className="spinner w-6 h-6" />
-          <span className="text-sm">Loading bookings…</span>
-        </div>
+        <div className="flex items-center justify-center py-20 gap-3 text-gray-300"><div className="spinner w-6 h-6"/><span className="text-sm">Loading…</span></div>
       ) : bookings.length === 0 ? (
         <div className="text-center py-20">
-          <div className="w-14 h-14 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Ico d={Icon.calendar} size="w-7 h-7" />
-          </div>
+          <div className="w-14 h-14 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4"><Ico d={Icon.calendar} size="w-7 h-7"/></div>
           <p className="font-semibold text-gray-700 mb-1">No bookings found</p>
           <p className="text-sm text-gray-400">Try adjusting your filters</p>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-              {bookings.length} booking{bookings.length !== 1 ? 's' : ''}
-            </p>
-          </div>
-
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">{bookings.length} booking{bookings.length !== 1 ? 's' : ''}</p>
           {/* Desktop table */}
           <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
-                  {['Reference', 'Customer', 'Service', ...(isBranchAdmin ? [] : ['Branch']), 'Date & Time', 'Status', 'Action'].map(h => (
+                  {['Reference','Customer','Service',...(isBranchAdmin?[]:['Branch']),'Date & Time','Status','Action'].map(h => (
                     <th key={h} className="text-left px-5 py-3.5 text-xs font-bold text-gray-400 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {bookings.map(b => (
-                  <tr key={b.id} className="hover:bg-gray-50/70 transition-colors group">
-                    <td className="px-5 py-4 font-mono text-xs text-gray-400 font-medium">{b.booking_ref || b.id?.slice(0, 8)}</td>
+                  <tr key={b.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="px-5 py-4 font-mono text-xs text-gray-400">{b.booking_ref || b.id?.slice(0,8)}</td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                          {b.customer_name?.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-semibold text-gray-900 text-sm">{b.customer_name}</div>
-                          <div className="text-xs text-gray-400">{b.customer_phone}</div>
-                        </div>
+                        <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">{b.customer_name?.charAt(0).toUpperCase()}</div>
+                        <div><div className="font-semibold text-gray-900 text-sm">{b.customer_name}</div><div className="text-xs text-gray-400">{b.customer_phone}</div></div>
                       </div>
                     </td>
+                    <td className="px-5 py-4 text-gray-700 capitalize text-sm">{b.service?.replace(/_/g,' ')}</td>
+                    {!isBranchAdmin && <td className="px-5 py-4"><span className="text-xs font-medium text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">{branchName(b.branch_id)}</span></td>}
+                    <td className="px-5 py-4"><div className="font-medium text-gray-800 text-sm">{b.date}</div><div className="text-xs text-gray-400">{b.time_slot}</div></td>
+                    <td className="px-5 py-4"><StatusBadge status={b.status}/></td>
                     <td className="px-5 py-4">
-                      <span className="text-gray-700 capitalize text-sm">{b.service?.replace(/_/g, ' ')}</span>
-                    </td>
-                    {!isBranchAdmin && (
-                      <td className="px-5 py-4">
-                        <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">{branchName(b.branch_id)}</span>
-                      </td>
-                    )}
-                    <td className="px-5 py-4">
-                      <div className="font-medium text-gray-800 text-sm">{b.date}</div>
-                      <div className="text-xs text-gray-400">{b.time_slot}</div>
-                    </td>
-                    <td className="px-5 py-4"><StatusBadge status={b.status} /></td>
-                    <td className="px-5 py-4">
-                      {updating === b.id ? (
-                        <div className="spinner w-4 h-4" />
-                      ) : (
-                        <select
-                          value={b.status}
-                          onChange={e => updateStatus(b.id, e.target.value)}
-                          className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-                        >
+                      {updating === b.id ? <div className="spinner w-4 h-4"/> : (
+                        <select value={b.status} onChange={e => updateStatus(b.id, e.target.value)}
+                          className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
                           <option value="pending">Pending</option>
                           <option value="confirmed">Confirmed</option>
                           <option value="completed">Completed</option>
@@ -344,35 +568,25 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
               </tbody>
             </table>
           </div>
-
           {/* Mobile cards */}
           <div className="md:hidden space-y-3">
             {bookings.map(b => (
               <div key={b.id} className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">
-                      {b.customer_name?.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="font-bold text-gray-900 text-sm">{b.customer_name}</div>
-                      <div className="text-xs text-gray-400 font-mono">{b.booking_ref || b.id?.slice(0, 8)}</div>
-                    </div>
+                    <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">{b.customer_name?.charAt(0).toUpperCase()}</div>
+                    <div><div className="font-bold text-gray-900 text-sm">{b.customer_name}</div><div className="text-xs text-gray-400 font-mono">{b.booking_ref || b.id?.slice(0,8)}</div></div>
                   </div>
-                  <StatusBadge status={b.status} />
+                  <StatusBadge status={b.status}/>
                 </div>
                 <div className="text-sm text-gray-500 space-y-1 mb-3 pl-12">
-                  <div className="capitalize font-medium text-gray-700">{b.service?.replace(/_/g, ' ')}</div>
+                  <div className="capitalize font-medium text-gray-700">{b.service?.replace(/_/g,' ')}</div>
                   {!isBranchAdmin && <div className="text-xs">{branchName(b.branch_id)}</div>}
                   <div className="text-xs">{b.date} · {b.time_slot}</div>
                   <div className="text-xs">{b.customer_phone}</div>
                 </div>
-                <select
-                  value={b.status}
-                  onChange={e => updateStatus(b.id, e.target.value)}
-                  disabled={updating === b.id}
-                  className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2.5 text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-                >
+                <select value={b.status} onChange={e => updateStatus(b.id, e.target.value)} disabled={updating === b.id}
+                  className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2.5 text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20">
                   <option value="pending">Pending</option>
                   <option value="confirmed">Confirmed</option>
                   <option value="completed">Completed</option>
@@ -387,7 +601,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
   )
 }
 
-// ─── Branches tab ─────────────────────────────────────────────────────────────
+// ─── Branches Tab ─────────────────────────────────────────────────────────────
 function BranchesTab({ onViewBookings }) {
   return (
     <div>
@@ -397,15 +611,12 @@ function BranchesTab({ onViewBookings }) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {BRANCHES_DATA.map(branch => (
-          <button
-            key={branch.id}
-            onClick={() => onViewBookings(branch.id)}
-            className="text-left bg-white rounded-2xl border border-gray-100 hover:border-primary/40 hover:shadow-md p-5 transition-all group"
-          >
+          <button key={branch.id} onClick={() => onViewBookings(branch.id)}
+            className="text-left bg-white rounded-2xl border border-gray-100 hover:border-primary/40 hover:shadow-md p-5 transition-all group">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-gray-50 group-hover:bg-primary/10 text-gray-400 group-hover:text-primary flex items-center justify-center shrink-0 transition-all">
-                  <Ico d={Icon.pin} size="w-5 h-5" />
+                  <Ico d={Icon.pin} size="w-5 h-5"/>
                 </div>
                 <div>
                   <div className="font-bold text-gray-900 text-sm">{branch.name}</div>
@@ -413,11 +624,9 @@ function BranchesTab({ onViewBookings }) {
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full font-medium">
-                  {branch.services?.length || 0} services
-                </span>
+                <span className="text-xs bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full font-medium">{branch.services?.length || 0} services</span>
                 <div className="w-7 h-7 rounded-lg bg-gray-50 group-hover:bg-primary group-hover:text-white text-gray-300 flex items-center justify-center transition-all">
-                  <Ico d={Icon.chevronR} size="w-4 h-4" vb="0 0 20 20" />
+                  <Ico d={Icon.chevronR} size="w-4 h-4" vb="0 0 20 20"/>
                 </div>
               </div>
             </div>
@@ -428,30 +637,23 @@ function BranchesTab({ onViewBookings }) {
   )
 }
 
-// ─── Branch drilldown ─────────────────────────────────────────────────────────
 function BranchBookingsTab({ branchId, onBack }) {
   const branch = BRANCHES_DATA.find(b => b.id === branchId)
   return (
     <div>
       <button onClick={onBack} className="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-primary mb-6 transition-colors">
-        <Ico d={Icon.chevronL} size="w-4 h-4" vb="0 0 20 20" />
-        All branches
+        <Ico d={Icon.chevronL} size="w-4 h-4" vb="0 0 20 20"/> All branches
       </button>
       <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-100">
-        <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-          <Ico d={Icon.pin} size="w-5 h-5" />
-        </div>
-        <div>
-          <h2 className="text-lg font-bold text-gray-900">{branch?.name}</h2>
-          <p className="text-gray-400 text-sm">{branch?.address}</p>
-        </div>
+        <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shrink-0"><Ico d={Icon.pin} size="w-5 h-5"/></div>
+        <div><h2 className="text-lg font-bold text-gray-900">{branch?.name}</h2><p className="text-gray-400 text-sm">{branch?.address}</p></div>
       </div>
-      <BookingsTab forceBranchId={branchId} isBranchAdmin={false} />
+      <BookingsTab forceBranchId={branchId} isBranchAdmin={false}/>
     </div>
   )
 }
 
-// ─── Sub-admins tab ───────────────────────────────────────────────────────────
+// ─── Sub-admins Tab ───────────────────────────────────────────────────────────
 function SubAdminsTab() {
   const [subAdmins, setSubAdmins]   = useState([])
   const [loading, setLoading]       = useState(true)
@@ -465,15 +667,13 @@ function SubAdminsTab() {
   const fetchSubAdmins = useCallback(async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
-        .from('branch_admins')
+      const { data, error } = await supabase.from('branch_admins')
         .select('id, user_id, branch_id, name, email, created_at')
         .order('created_at', { ascending: false })
       if (error) throw error
       setSubAdmins(data || [])
-    } catch (e) {
-      console.error('[SOT Admin] sub-admins:', e)
-    } finally { setLoading(false) }
+    } catch (e) { console.error('[SOT] sub-admins:', e) }
+    finally { setLoading(false) }
   }, [])
 
   useEffect(() => { fetchSubAdmins() }, [fetchSubAdmins])
@@ -481,33 +681,25 @@ function SubAdminsTab() {
   async function createBranchAdmin(e) {
     e.preventDefault()
     setFormError(null); setSuccessMsg(null)
-    if (!formData.name || !formData.email || !formData.password || !formData.branchId) {
-      setFormError('All fields are required.'); return
-    }
-    if (formData.password.length < 8) {
-      setFormError('Password must be at least 8 characters.'); return
-    }
+    if (!formData.name || !formData.email || !formData.password || !formData.branchId) { setFormError('All fields are required.'); return }
+    if (formData.password.length < 8) { setFormError('Password must be at least 8 characters.'); return }
     setCreating(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('Not authenticated.')
-      const res = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-branch-admin`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          body: JSON.stringify({ name: formData.name, email: formData.email, password: formData.password, branchId: formData.branchId }),
-        }
-      )
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-branch-admin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        body: JSON.stringify({ name: formData.name, email: formData.email, password: formData.password, branchId: formData.branchId }),
+      })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed to create branch admin.')
       setSuccessMsg(`Account created for ${formData.name}.`)
       setFormData({ name: '', email: '', password: '', branchId: '' })
       setShowForm(false)
       await fetchSubAdmins()
-    } catch (e) {
-      setFormError(e.message || 'Something went wrong.')
-    } finally { setCreating(false) }
+    } catch (e) { setFormError(e.message || 'Something went wrong.') }
+    finally { setCreating(false) }
   }
 
   async function removeSubAdmin(id) {
@@ -517,15 +709,12 @@ function SubAdminsTab() {
       const { error } = await supabase.from('branch_admins').delete().eq('id', id)
       if (error) throw error
       setSubAdmins(prev => prev.filter(a => a.id !== id))
-    } catch (e) {
-      console.error('[SOT Admin] delete:', e)
-      alert('Failed to remove. Please try again.')
-    } finally { setDeletingId(null) }
+    } catch (e) { console.error('[SOT] delete:', e); alert('Failed to remove.') }
+    finally { setDeletingId(null) }
   }
 
   const branchName = (id) => BRANCHES_DATA.find(b => b.id === id)?.name || id
-
-  const inputCls = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
+  const inp = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
 
   return (
     <div>
@@ -534,27 +723,18 @@ function SubAdminsTab() {
           <h2 className="text-lg font-bold text-gray-900">Branch Admins</h2>
           <p className="text-gray-400 text-sm mt-0.5">Branch admins can only view and manage their own branch.</p>
         </div>
-        <button
-          onClick={() => { setShowForm(!showForm); setFormError(null); setSuccessMsg(null) }}
-          className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl transition-all ${
-            showForm
-              ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              : 'bg-primary text-white hover:opacity-90 shadow-sm'
-          }`}
-        >
-          {showForm ? 'Cancel' : <><Ico d={Icon.plus} size="w-4 h-4" vb="0 0 20 20" /> Add Admin</>}
+        <button onClick={() => { setShowForm(!showForm); setFormError(null); setSuccessMsg(null) }}
+          className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl transition-all ${showForm ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-primary text-white hover:opacity-90 shadow-sm'}`}>
+          {showForm ? 'Cancel' : <><Ico d={Icon.plus} size="w-4 h-4" vb="0 0 20 20"/> Add Admin</>}
         </button>
       </div>
 
-      {/* Success */}
       {successMsg && (
         <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-xl px-4 py-3 mb-6">
-          <Ico d={Icon.checkSuccess} size="w-4 h-4" vb="0 0 20 20" />
-          {successMsg}
+          <Ico d={Icon.checkSuccess} size="w-4 h-4" vb="0 0 20 20"/> {successMsg}
         </div>
       )}
 
-      {/* Create form */}
       {showForm && (
         <div className="bg-gray-50 rounded-2xl border border-gray-200 p-6 mb-6">
           <h3 className="font-bold text-gray-900 mb-1">New Branch Admin</h3>
@@ -563,32 +743,27 @@ function SubAdminsTab() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Full Name</label>
-                <input type="text" className={inputCls} placeholder="e.g. Abebe Kebede"
-                  value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} required />
+                <input type="text" className={inp} placeholder="e.g. Abebe Kebede" value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} required/>
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Email</label>
-                <input type="email" className={inputCls} placeholder="branch@sunopticaltechnologies.com"
-                  value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} required />
+                <input type="email" className={inp} placeholder="branch@sunopticaltechnologies.com" value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} required/>
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Password</label>
-                <input type="password" className={inputCls} placeholder="Min. 8 characters"
-                  value={formData.password} onChange={e => setFormData(p => ({ ...p, password: e.target.value }))} required minLength={8} />
+                <input type="password" className={inp} placeholder="Min. 8 characters" value={formData.password} onChange={e => setFormData(p => ({ ...p, password: e.target.value }))} required minLength={8}/>
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Branch</label>
-                <select className={inputCls} value={formData.branchId} onChange={e => setFormData(p => ({ ...p, branchId: e.target.value }))} required>
+                <select className={inp} value={formData.branchId} onChange={e => setFormData(p => ({ ...p, branchId: e.target.value }))} required>
                   <option value="">Select a branch…</option>
                   {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               </div>
             </div>
-            {formError && (
-              <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">{formError}</div>
-            )}
+            {formError && <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">{formError}</div>}
             <button type="submit" disabled={creating} className="btn-primary px-6 py-3 rounded-xl text-sm font-semibold disabled:opacity-60">
               {creating ? <span className="flex items-center gap-2"><div className="spinner w-4 h-4"/>Creating…</span> : 'Create Branch Admin'}
             </button>
@@ -596,17 +771,11 @@ function SubAdminsTab() {
         </div>
       )}
 
-      {/* List */}
       {loading ? (
-        <div className="flex items-center justify-center py-16 gap-3 text-gray-300">
-          <div className="spinner w-5 h-5" />
-          <span className="text-sm">Loading admins…</span>
-        </div>
+        <div className="flex items-center justify-center py-16 gap-3 text-gray-300"><div className="spinner w-5 h-5"/><span className="text-sm">Loading…</span></div>
       ) : subAdmins.length === 0 ? (
         <div className="text-center py-16">
-          <div className="w-14 h-14 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Ico d={Icon.users} size="w-7 h-7" />
-          </div>
+          <div className="w-14 h-14 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4"><Ico d={Icon.users} size="w-7 h-7"/></div>
           <p className="font-semibold text-gray-700 mb-1">No branch admins yet</p>
           <p className="text-sm text-gray-400">Add your first branch admin above</p>
         </div>
@@ -615,9 +784,7 @@ function SubAdminsTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Admin', 'Branch', 'Added', ''].map(h => (
-                  <th key={h} className="text-left px-5 py-3.5 text-xs font-bold text-gray-400 uppercase tracking-wider">{h}</th>
-                ))}
+                {['Admin','Branch','Added',''].map(h => <th key={h} className="text-left px-5 py-3.5 text-xs font-bold text-gray-400 uppercase tracking-wider">{h}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -625,32 +792,16 @@ function SubAdminsTab() {
                 <tr key={admin.id} className="hover:bg-gray-50/70 transition-colors">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">
-                        {admin.name?.charAt(0).toUpperCase() || '?'}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-gray-900">{admin.name || '—'}</div>
-                        <div className="text-xs text-gray-400">{admin.email}</div>
-                      </div>
+                      <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">{admin.name?.charAt(0).toUpperCase() || '?'}</div>
+                      <div><div className="font-semibold text-gray-900">{admin.name || '—'}</div><div className="text-xs text-gray-400">{admin.email}</div></div>
                     </div>
                   </td>
-                  <td className="px-5 py-4">
-                    <span className="text-xs font-medium text-gray-600 bg-gray-100 px-2.5 py-1 rounded-lg">{branchName(admin.branch_id)}</span>
-                  </td>
-                  <td className="px-5 py-4 text-xs text-gray-400">
-                    {admin.created_at ? new Date(admin.created_at).toLocaleDateString() : '—'}
-                  </td>
+                  <td className="px-5 py-4"><span className="text-xs font-medium text-gray-600 bg-gray-100 px-2.5 py-1 rounded-lg">{branchName(admin.branch_id)}</span></td>
+                  <td className="px-5 py-4 text-xs text-gray-400">{admin.created_at ? new Date(admin.created_at).toLocaleDateString() : '—'}</td>
                   <td className="px-5 py-4 text-right">
-                    <button
-                      onClick={() => removeSubAdmin(admin.id)}
-                      disabled={deletingId === admin.id}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-all disabled:opacity-50"
-                    >
-                      {deletingId === admin.id
-                        ? <div className="spinner w-3 h-3" />
-                        : <Ico d={Icon.trash} size="w-3.5 h-3.5" vb="0 0 20 20" />
-                      }
-                      Remove
+                    <button onClick={() => removeSubAdmin(admin.id)} disabled={deletingId === admin.id}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-all disabled:opacity-50">
+                      {deletingId === admin.id ? <div className="spinner w-3 h-3"/> : <Ico d={Icon.trash} size="w-3.5 h-3.5" vb="0 0 20 20"/>} Remove
                     </button>
                   </td>
                 </tr>
@@ -666,21 +817,10 @@ function SubAdminsTab() {
 // ─── Sidebar nav item ─────────────────────────────────────────────────────────
 function NavItem({ icon, label, active, onClick, badge }) {
   return (
-    <button
-      onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left ${
-        active
-          ? 'bg-primary text-white shadow-sm'
-          : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'
-      }`}
-    >
+    <button onClick={onClick} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-left ${active ? 'bg-primary text-white shadow-sm' : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'}`}>
       <span className={active ? 'text-white' : 'text-gray-400'}>{icon}</span>
       <span className="flex-1">{label}</span>
-      {badge != null && (
-        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'}`}>
-          {badge}
-        </span>
-      )}
+      {badge != null && <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'}`}>{badge}</span>}
     </button>
   )
 }
@@ -698,9 +838,7 @@ export default function AdminPage() {
   const [sidebarOpen, setSidebarOpen]         = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session); setCheckingAuth(false)
-    })
+    supabase.auth.getSession().then(({ data: { session } }) => { setSession(session); setCheckingAuth(false) })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSession(session)
       if (!session) { setRole(null); setBranchAdminData(null) }
@@ -736,156 +874,108 @@ export default function AdminPage() {
   const logout = () => supabase.auth.signOut()
 
   if (checkingAuth || (session && !role)) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="spinner w-8 h-8" />
-      </div>
-    )
+    return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><div className="spinner w-8 h-8"/></div>
   }
   if (!session) return <LoginForm onLogin={() => {}} />
 
-  const superTabs = [
-    { id: 'bookings',  label: t('admin.nav.bookings'), icon: <Ico d={Icon.calendar} size="w-4 h-4" />, badge: stats.total },
-    { id: 'branches',  label: t('admin.nav.branches'), icon: <Ico d={Icon.pin} size="w-4 h-4" /> },
-    { id: 'subadmins', label: 'Branch Admins',         icon: <Ico d={Icon.users} size="w-4 h-4" /> },
-  ]
-  const branchTabs = [
-    { id: 'bookings', label: t('admin.nav.bookings'), icon: <Ico d={Icon.calendar} size="w-4 h-4" />, badge: stats.total },
-  ]
-  const tabs = role === 'super' ? superTabs : branchTabs
   const branchName = BRANCHES_DATA.find(b => b.id === branchAdminData?.branch_id)?.name
 
+  const superTabs = [
+    { id: 'bookings',  label: t('admin.nav.bookings'), icon: <Ico d={Icon.calendar} size="w-4 h-4"/>, badge: stats.total },
+    { id: 'analytics', label: 'Analytics',             icon: <Ico d={Icon.chart} size="w-4 h-4"/> },
+    { id: 'branches',  label: t('admin.nav.branches'), icon: <Ico d={Icon.pin} size="w-4 h-4"/> },
+    { id: 'subadmins', label: 'Branch Admins',         icon: <Ico d={Icon.users} size="w-4 h-4"/> },
+  ]
+  const branchTabs = [
+    { id: 'bookings',  label: t('admin.nav.bookings'), icon: <Ico d={Icon.calendar} size="w-4 h-4"/>, badge: stats.total },
+    { id: 'analytics', label: 'Analytics',             icon: <Ico d={Icon.chart} size="w-4 h-4"/> },
+  ]
+  const tabs = role === 'super' ? superTabs : branchTabs
+
   const switchTab = (id) => { setActiveTab(id); setSelectedBranch(null); setSidebarOpen(false) }
+
+  const pageTitle = { bookings: 'Appointments', analytics: 'Analytics', branches: 'Branches', subadmins: 'Branch Admins' }
+  const pageSubtitle = {
+    bookings:  role === 'branch' ? `Viewing bookings for ${branchName}` : 'All bookings across every branch',
+    analytics: role === 'branch' ? `Insights for ${branchName}` : 'Insights across all branches',
+    branches:  'Overview of all branch locations',
+    subadmins: 'Manage who has access to each branch',
+  }
 
   return (
     <>
       <Helmet>
         <title>Admin Dashboard — Sun Optical Technologies</title>
-        <meta name="robots" content="noindex, nofollow" />
+        <meta name="robots" content="noindex, nofollow"/>
       </Helmet>
 
       <div className="min-h-screen bg-gray-50 flex">
+        {sidebarOpen && <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={() => setSidebarOpen(false)}/>}
 
-        {/* ── Sidebar overlay (mobile) ── */}
-        {sidebarOpen && (
-          <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />
-        )}
-
-        {/* ── Sidebar ── */}
+        {/* Sidebar */}
         <aside className={`fixed top-0 left-0 h-full w-60 bg-white border-r border-gray-100 z-40 flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:static lg:z-auto`}>
-          {/* Logo */}
           <div className="flex items-center gap-3 px-5 py-5 border-b border-gray-100">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shrink-0">
-              <Ico d={Icon.eye} size="w-4 h-4" />
-            </div>
+            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shrink-0"><Ico d={Icon.eye} size="w-4 h-4"/></div>
             <div className="min-w-0">
               <div className="font-bold text-gray-900 text-sm truncate">SOT Admin</div>
-              <div className="text-xs text-gray-400 truncate">
-                {role === 'super' ? 'Super Admin' : branchName || 'Branch Admin'}
-              </div>
+              <div className="text-xs text-gray-400 truncate">{role === 'super' ? 'Super Admin' : branchName || 'Branch Admin'}</div>
             </div>
           </div>
-
-          {/* Nav */}
           <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
             <p className="text-xs font-bold text-gray-300 uppercase tracking-widest px-4 mb-3">Navigation</p>
-            {tabs.map(tab => (
-              <NavItem key={tab.id} icon={tab.icon} label={tab.label} badge={tab.badge}
-                active={activeTab === tab.id} onClick={() => switchTab(tab.id)} />
-            ))}
+            {tabs.map(tab => <NavItem key={tab.id} icon={tab.icon} label={tab.label} badge={tab.badge} active={activeTab === tab.id} onClick={() => switchTab(tab.id)}/>)}
           </nav>
-
-          {/* User info + logout */}
           <div className="px-3 py-4 border-t border-gray-100">
             <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gray-50 mb-2">
-              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                {session.user.email?.charAt(0).toUpperCase()}
-              </div>
+              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">{session.user.email?.charAt(0).toUpperCase()}</div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-gray-700 truncate">{session.user.email}</div>
                 <div className="text-xs text-gray-400">{role === 'super' ? 'Super Admin' : 'Branch Admin'}</div>
               </div>
             </div>
-            <button
-              onClick={logout}
-              className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-all"
-            >
-              <Ico d={Icon.logout} size="w-4 h-4" />
-              {t('admin.nav.logout')}
+            <button onClick={logout} className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-all">
+              <Ico d={Icon.logout} size="w-4 h-4"/> {t('admin.nav.logout')}
             </button>
           </div>
         </aside>
 
-        {/* ── Main content ── */}
+        {/* Main */}
         <div className="flex-1 flex flex-col min-w-0">
-
-          {/* Top bar (mobile) */}
           <header className="lg:hidden bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between sticky top-0 z-20">
-            <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition-all">
-              <Ico d={Icon.menu} size="w-5 h-5" vb="0 0 20 20" />
-            </button>
+            <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition-all"><Ico d={Icon.menu} size="w-5 h-5" vb="0 0 20 20"/></button>
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center">
-                <Ico d={Icon.eye} size="w-4 h-4" />
-              </div>
+              <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center"><Ico d={Icon.eye} size="w-4 h-4"/></div>
               <span className="font-bold text-gray-900 text-sm">SOT Admin</span>
             </div>
-            <button onClick={logout} className="p-2 rounded-lg hover:bg-red-50 text-red-400 transition-all">
-              <Ico d={Icon.logout} size="w-5 h-5" />
-            </button>
+            <button onClick={logout} className="p-2 rounded-lg hover:bg-red-50 text-red-400 transition-all"><Ico d={Icon.logout} size="w-5 h-5"/></button>
           </header>
 
           <main className="flex-1 p-6 lg:p-8 overflow-auto">
-
-            {/* Page heading */}
             <div className="mb-8">
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-                {activeTab === 'bookings'  && 'Appointments'}
-                {activeTab === 'branches'  && 'Branches'}
-                {activeTab === 'subadmins' && 'Branch Admins'}
-              </h1>
-              <p className="text-gray-400 text-sm mt-1">
-                {activeTab === 'bookings'  && (role === 'branch' ? `Viewing bookings for ${branchName}` : 'All bookings across every branch')}
-                {activeTab === 'branches'  && 'Overview of all branch locations'}
-                {activeTab === 'subadmins' && 'Manage who has access to each branch'}
-              </p>
+              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{pageTitle[activeTab]}</h1>
+              <p className="text-gray-400 text-sm mt-1">{pageSubtitle[activeTab]}</p>
             </div>
 
-            {/* Stats — only on bookings tab */}
+            {/* Stats — bookings tab only */}
             {activeTab === 'bookings' && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <StatCard label="Total" value={stats.total}
-                  icon={<Ico d={Icon.calendar} size="w-5 h-5" />}
-                  accent="bg-primary/10 text-primary" />
-                <StatCard label="Confirmed" value={stats.confirmed}
-                  icon={<Ico d={Icon.check} size="w-5 h-5" />}
-                  accent="bg-blue-50 text-blue-600" />
-                <StatCard label="Completed" value={stats.completed}
-                  icon={<Ico d={Icon.checkCircle} size="w-5 h-5" />}
-                  accent="bg-emerald-50 text-emerald-600" />
-                <StatCard label="Cancelled" value={stats.cancelled}
-                  icon={<Ico d={Icon.x} size="w-5 h-5" />}
-                  accent="bg-red-50 text-red-500" />
+                <StatCard label="Total" value={stats.total} icon={<Ico d={Icon.calendar} size="w-5 h-5"/>} accent="bg-primary/10 text-primary"/>
+                <StatCard label="Confirmed" value={stats.confirmed} icon={<Ico d={Icon.check} size="w-5 h-5"/>} accent="bg-blue-50 text-blue-600"/>
+                <StatCard label="Completed" value={stats.completed} icon={<Ico d={Icon.checkCircle} size="w-5 h-5"/>} accent="bg-emerald-50 text-emerald-600"/>
+                <StatCard label="Cancelled" value={stats.cancelled} icon={<Ico d={Icon.x} size="w-5 h-5"/>} accent="bg-red-50 text-red-500"/>
               </div>
             )}
 
             {/* Tab content */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-              {activeTab === 'bookings' && role === 'branch' && (
-                <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} />
-              )}
-              {activeTab === 'bookings' && role === 'super' && (
-                <BookingsTab forceBranchId={null} isBranchAdmin={false} />
-              )}
-              {activeTab === 'branches' && !selectedBranch && (
-                <BranchesTab onViewBookings={setSelectedBranch} />
-              )}
-              {activeTab === 'branches' && selectedBranch && (
-                <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} />
-              )}
-              {activeTab === 'subadmins' && <SubAdminsTab />}
+            <div className={activeTab === 'analytics' ? '' : 'bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8'}>
+              {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true}/>}
+              {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false}/>}
+              {activeTab === 'analytics' && role === 'branch' && <AnalyticsTab forceBranchId={branchAdminData?.branch_id}/>}
+              {activeTab === 'analytics' && role === 'super'  && <AnalyticsTab forceBranchId={null}/>}
+              {activeTab === 'branches'  && !selectedBranch   && <BranchesTab onViewBookings={setSelectedBranch}/>}
+              {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)}/>}
+              {activeTab === 'subadmins' && <SubAdminsTab/>}
             </div>
-
           </main>
         </div>
       </div>
