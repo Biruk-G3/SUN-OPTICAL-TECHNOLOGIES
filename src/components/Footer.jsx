@@ -12,6 +12,7 @@ export default function Footer() {
     { to: '/branches',    label: t('nav.branches') },
     { to: '/recommender', label: t('nav.recommender') },
     { to: '/booking',     label: t('nav.booking') },
+    { to: '/manage-booking', label: 'Manage Booking' },
     { to: '/contact',     label: t('nav.contact') },
   ]
 

@@ -518,7 +518,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
-                  {['Reference','Customer','Service',...(isBranchAdmin?[]:['Branch']),'Date & Time','Status','Action'].map(h => (
+                  {['Reference','Customer','Service',...(isBranchAdmin?[]:['Branch']),'Date & Time','Status','Notes','Action'].map(h => (
                     <th key={h} className="text-left px-5 py-3.5 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -543,6 +543,23 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
                       <div className="text-xs text-gray-400 dark:text-gray-500">{b.time_slot}</div>
                     </td>
                     <td className="px-5 py-4"><StatusBadge status={b.status}/></td>
+                    {(b.status === 'cancelled' && b.cancellation_reason) || b.reschedule_count > 0 ? (
+                      <td className="px-5 py-4 max-w-[180px]">
+                        {b.reschedule_count > 0 && (
+                          <span title={`Rescheduled ${b.reschedule_count} time${b.reschedule_count !== 1 ? 's' : ''}`}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-400 rounded-full px-2 py-0.5 mb-1">
+                            ↻ {b.reschedule_count}×
+                          </span>
+                        )}
+                        {b.status === 'cancelled' && b.cancellation_reason && (
+                          <div className="text-xs text-gray-500 dark:text-gray-400 truncate" title={b.cancellation_reason}>
+                            {b.cancellation_reason}
+                          </div>
+                        )}
+                      </td>
+                    ) : (
+                      <td className="px-5 py-4" />
+                    )}
                     <td className="px-5 py-4">
                       {updating === b.id ? <div className="spinner w-4 h-4"/> : (
                         <select value={b.status} onChange={e => updateStatus(b.id, e.target.value)}
@@ -573,6 +590,20 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
                   </div>
                   <StatusBadge status={b.status}/>
                 </div>
+                {(b.reschedule_count > 0 || (b.status === 'cancelled' && b.cancellation_reason)) && (
+                  <div className="pl-12 mb-3 -mt-2">
+                    {b.reschedule_count > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-400 rounded-full px-2 py-0.5 mr-1.5">
+                        ↻ Rescheduled {b.reschedule_count}×
+                      </span>
+                    )}
+                    {b.status === 'cancelled' && b.cancellation_reason && (
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        Reason: {b.cancellation_reason}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="text-sm text-gray-500 dark:text-gray-400 space-y-1 mb-3 pl-12">
                   <div className="capitalize font-medium text-gray-700 dark:text-gray-300">{serviceLabel(b.service)}</div>
                   {!isBranchAdmin && <div className="text-xs">{branchName(b.branch_id)}</div>}

@@ -5,28 +5,7 @@ import { useLanguage } from '../hooks/useLanguage'
 import { useBranches } from '../hooks/useBranches'
 import { useServices, serviceName, serviceDescription, ServiceIcon, getColorClasses } from '../hooks/useServices'
 import { supabase } from '../lib/supabase'
-
-// ─── EmailJS send (graceful if not configured) ────────────────────────────────
-async function sendConfirmationEmail({ name, email, service, branchName, date, time, ref }) {
-  try {
-    const serviceId  = import.meta.env.VITE_EMAILJS_SERVICE_ID
-    const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID
-    const publicKey  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY
-    if (!serviceId || !templateId || !publicKey) return
-    const { default: emailjs } = await import('@emailjs/browser')
-    await emailjs.send(serviceId, templateId, {
-      to_name:     name,
-      to_email:    email,
-      service_name: service,
-      branch_name:  branchName,
-      date,
-      time,
-      booking_ref:  ref,
-    }, publicKey)
-  } catch (e) {
-    console.warn('[SOT] EmailJS not configured or failed:', e)
-  }
-}
+import { sendBookingEmail } from '../lib/email'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const STEPS = ['service', 'branch', 'datetime', 'details', 'review', 'confirm']
@@ -447,6 +426,13 @@ function StepConfirm({ booking, onReset }) {
           {t('booking.confirmation.new_booking')}
         </button>
       </div>
+
+      <p className="text-gray-400 text-xs mt-6">
+        Need to change something later?{' '}
+        <Link to="/manage-booking" className="text-primary hover:underline font-medium">
+          Manage this booking
+        </Link>
+      </p>
     </div>
   )
 }
@@ -576,7 +562,8 @@ export default function BookingPage() {
 
     // Send confirmation email (non-blocking)
     if (details.email) {
-      sendConfirmationEmail({
+      sendBookingEmail({
+        type:       'confirmed',
         name:       details.name,
         email:      details.email,
         service:    serviceLabel,

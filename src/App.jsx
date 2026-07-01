@@ -16,6 +16,7 @@ const ServicesPage    = lazy(() => import('./pages/ServicesPage'))
 const BranchesPage    = lazy(() => import('./pages/BranchesPage'))
 const RecommenderPage = lazy(() => import('./pages/RecommenderPage'))
 const BookingPage     = lazy(() => import('./pages/BookingPage'))
+const ManageBookingPage = lazy(() => import('./pages/ManageBookingPage'))
 const ContactPage     = lazy(() => import('./pages/ContactPage'))
 const AdminPage       = lazy(() => import('./pages/AdminPage'))
 const NotFoundPage    = lazy(() => import('./pages/NotFoundPage'))
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="branches"    element={<BranchesPage />} />
                 <Route path="recommender" element={<RecommenderPage />} />
                 <Route path="booking"     element={<BookingPage />} />
+                <Route path="manage-booking" element={<ManageBookingPage />} />
                 <Route path="contact"     element={<ContactPage />} />
                 <Route path="admin/*"     element={<AdminPage />} />
                 <Route path="*"           element={<NotFoundPage />} />
