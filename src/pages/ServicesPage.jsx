@@ -122,7 +122,7 @@ export default function ServicesPage() {
                       <div className="flex items-start justify-between gap-4 mb-5">
                         {/* Icon */}
                         <div className={`w-14 h-14 ${colors.iconBg} ${colors.iconColor} rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110`}>
-                          <ServiceIcon iconKey={service.icon} className="w-7 h-7" />
+                          <ServiceIcon iconKey={service.icon_key} className="w-7 h-7" />
                         </div>
 
                         {/* Coverage badge */}
