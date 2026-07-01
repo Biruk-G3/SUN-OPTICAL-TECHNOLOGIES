@@ -1,115 +1,24 @@
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
-import { ALL_SERVICES, branches } from '../data/branches'
+import { useServices, serviceName, serviceDescription, ServiceIcon, getColorClasses } from '../hooks/useServices'
+import { useBranches } from '../hooks/useBranches'
 
-// ─── Service metadata: icons, colors, branch coverage ─────────────────────────
-const SERVICE_META = {
-  eye_exam: {
-    color: 'bg-blue-50 border-blue-100',
-    iconBg: 'bg-blue-100',
-    iconColor: 'text-blue-600',
-    accent: 'text-blue-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
-      </svg>
-    ),
-  },
-  contact_lens: {
-    color: 'bg-cyan-50 border-cyan-100',
-    iconBg: 'bg-cyan-100',
-    iconColor: 'text-cyan-600',
-    accent: 'text-cyan-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-12c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
-      </svg>
-    ),
-  },
-  pediatric: {
-    color: 'bg-pink-50 border-pink-100',
-    iconBg: 'bg-pink-100',
-    iconColor: 'text-pink-600',
-    accent: 'text-pink-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm9 7h-6v13h-2v-6h-2v6H9V9H3V7h18v2z"/>
-      </svg>
-    ),
-  },
-  prescription: {
-    color: 'bg-violet-50 border-violet-100',
-    iconBg: 'bg-violet-100',
-    iconColor: 'text-violet-600',
-    accent: 'text-violet-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M9.5 6.5v3h-3v-3h3M11 5H5v6h6V5zm-1.5 9.5v3h-3v-3h3M11 13H5v6h6v-6zm6.5-6.5v3h-3v-3h3M19 5h-6v6h6V5zm-6 8h1.5v1.5H13V13zm1.5 1.5H16V16h-1.5v-1.5zM16 13h1.5v1.5H16V13zm-3 3h1.5v1.5H13V16zm1.5 1.5H16V19h-1.5v-1.5zM16 16h1.5v1.5H16V16zm1.5-1.5H19V16h-1.5v-1.5zm0 3H19V19h-1.5v-1.5zM22 7h-2V4h-3V2h3V-1h2v3h3v2h-3v3z"/>
-      </svg>
-    ),
-  },
-  sunglasses: {
-    color: 'bg-amber-50 border-amber-100',
-    iconBg: 'bg-amber-100',
-    iconColor: 'text-amber-600',
-    accent: 'text-amber-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12.01 4C8.13 4 4.5 5.96 2 9h20c-2.5-3.04-6.13-5-9.99-5zM2.5 11l1.5 6h4c1.1 0 2-.9 2-2v-4H2.5zm13.5 0v4c0 1.1.9 2 2 2h4l1.5-6H16z"/>
-      </svg>
-    ),
-  },
-  low_vision: {
-    color: 'bg-emerald-50 border-emerald-100',
-    iconBg: 'bg-emerald-100',
-    iconColor: 'text-emerald-600',
-    accent: 'text-emerald-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-      </svg>
-    ),
-  },
-  post_surgery: {
-    color: 'bg-teal-50 border-teal-100',
-    iconBg: 'bg-teal-100',
-    iconColor: 'text-teal-600',
-    accent: 'text-teal-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
-      </svg>
-    ),
-  },
-  frame_lens: {
-    color: 'bg-orange-50 border-orange-100',
-    iconBg: 'bg-orange-100',
-    iconColor: 'text-orange-600',
-    accent: 'text-orange-600',
-    icon: (
-      <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M2 5.27L3.28 4 20 20.72 18.73 22l-3.42-3.42c-.68.38-1.48.63-2.31.72V21h-2v-1.7c-3.41-.49-6-3.39-6-6.8v-1h2v1c0 2.76 2.24 5 5 5 .71 0 1.38-.15 1.99-.42L2 5.27zM12 3c3.41 0 6 2.91 6.01 6.3l1.99-1.27V12.5c0 .6-.1 1.17-.27 1.71L12 7.27V3z"/>
-      </svg>
-    ),
-  },
-}
-
-// Count how many branches offer each service
-function getBranchCount(serviceKey) {
-  return branches.filter(b => b.services.includes(serviceKey)).length
-}
-
-// Which branch types offer a service (HQ-only, Specialist, All)
-function getCoverageLabel(serviceKey) {
-  const count = getBranchCount(serviceKey)
-  if (count >= 14) return { label: 'All Branches', style: 'bg-green-100 text-green-700' }
-  if (count >= 8)  return { label: `${count} Branches`, style: 'bg-blue-100 text-blue-700' }
+// Which branch types offer a service (few branches, several, or all of them)
+function getCoverageLabel(count, totalBranches) {
+  if (totalBranches > 0 && count >= totalBranches) return { label: 'All Branches', style: 'bg-green-100 text-green-700' }
+  if (count >= 8) return { label: `${count} Branches`, style: 'bg-blue-100 text-blue-700' }
   return { label: `${count} Branches`, style: 'bg-amber-100 text-amber-700' }
 }
 
 export default function ServicesPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const { services, loading: servicesLoading } = useServices({ activeOnly: true })
+  const { branches, loading: branchesLoading } = useBranches()
+
+  const loading = servicesLoading || branchesLoading
+  const totalBranches = branches.length
+  const sortedServices = [...services].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
 
   return (
     <>
@@ -156,10 +65,9 @@ export default function ServicesPage() {
             </p>
 
             {/* Quick stats */}
-            <div className="flex flex-wrap gap-6 mt-10">
+            <div className="flex flex-wrap items-center gap-6 mt-8">
               {[
-                { value: '8', label: 'Services' },
-                { value: '14', label: 'Branches' },
+                { value: String(totalBranches || 14), label: 'Branches' },
                 { value: '50K+', label: 'Patients Served' },
               ].map(({ value, label }) => (
                 <div key={label} className="flex items-center gap-2">
@@ -187,65 +95,75 @@ export default function ServicesPage() {
       {/* ── Services Grid ─────────────────────────────────────────────────── */}
       <section className="bg-sot-gray section-padding pt-8">
         <div className="container-sot">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6">
-            {ALL_SERVICES.map((serviceKey) => {
-              const meta = SERVICE_META[serviceKey]
-              const coverage = getCoverageLabel(serviceKey)
-              const branchCount = getBranchCount(serviceKey)
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-56 rounded-2xl bg-white/60 animate-pulse" />
+              ))}
+            </div>
+          ) : sortedServices.length === 0 ? (
+            <p className="text-center text-gray-400 py-12">Services are being updated — please check back shortly.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6">
+              {sortedServices.map((service) => {
+                const colors = getColorClasses(service.color)
+                const branchCount = branches.filter(b => b.services.includes(service.id)).length
+                const coverage = getCoverageLabel(branchCount, totalBranches)
 
-              return (
-                <div
-                  key={serviceKey}
-                  className={`group relative bg-white rounded-2xl border ${meta.color.split(' ')[1]} overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1`}
-                >
-                  {/* Top accent line */}
-                  <div className={`h-1 w-full ${meta.iconBg}`} />
+                return (
+                  <div
+                    key={service.id}
+                    className={`group relative bg-white rounded-2xl border ${colors.card.split(' ')[1]} overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1`}
+                  >
+                    {/* Top accent line */}
+                    <div className={`h-1 w-full ${colors.iconBg}`} />
 
-                  <div className="p-7">
-                    <div className="flex items-start justify-between gap-4 mb-5">
-                      {/* Icon */}
-                      <div className={`w-14 h-14 ${meta.iconBg} ${meta.iconColor} rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110`}>
-                        {meta.icon}
+                    <div className="p-7">
+                      <div className="flex items-start justify-between gap-4 mb-5">
+                        {/* Icon */}
+                        <div className={`w-14 h-14 ${colors.iconBg} ${colors.iconColor} rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110`}>
+                          <ServiceIcon iconKey={service.icon} className="w-7 h-7" />
+                        </div>
+
+                        {/* Coverage badge */}
+                        <span className={`badge ${coverage.style} text-[11px] mt-1 shrink-0`}>
+                          {coverage.label}
+                        </span>
                       </div>
 
-                      {/* Coverage badge */}
-                      <span className={`badge ${coverage.style} text-[11px] mt-1 shrink-0`}>
-                        {coverage.label}
-                      </span>
-                    </div>
+                      {/* Name + description */}
+                      <h2 className="text-xl font-bold text-sot-dark mb-2 leading-tight">
+                        {serviceName(service, language)}
+                      </h2>
+                      <p className="text-gray-500 text-[14px] leading-relaxed mb-5">
+                        {serviceDescription(service, language)}
+                      </p>
 
-                    {/* Name + description */}
-                    <h2 className="text-xl font-bold text-sot-dark mb-2 leading-tight">
-                      {t(`services.list.${serviceKey}.name`)}
-                    </h2>
-                    <p className="text-gray-500 text-[14px] leading-relaxed mb-5">
-                      {t(`services.list.${serviceKey}.desc`)}
-                    </p>
+                      {/* Branch availability */}
+                      <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                        <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                          </svg>
+                          Available at <span className={`font-semibold ${colors.accent} ml-0.5`}>{branchCount} of {totalBranches || 14}</span> branches
+                        </div>
 
-                    {/* Branch availability */}
-                    <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                      <div className="flex items-center gap-1.5 text-xs text-gray-400">
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                        </svg>
-                        Available at <span className={`font-semibold ${meta.accent} ml-0.5`}>{branchCount} of 14</span> branches
+                        <Link
+                          to={`/booking?service=${service.id}`}
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${colors.accent} hover:underline transition-all`}
+                        >
+                          Book Now
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+                            <path fillRule="evenodd" d="M6.293 12.707a1 1 0 010-1.414L9.586 8 6.293 4.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/>
+                          </svg>
+                        </Link>
                       </div>
-
-                      <Link
-                        to={`/booking?service=${serviceKey}`}
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${meta.accent} hover:underline transition-all`}
-                      >
-                        Book Now
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
-                          <path fillRule="evenodd" d="M6.293 12.707a1 1 0 010-1.414L9.586 8 6.293 4.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd"/>
-                        </svg>
-                      </Link>
                     </div>
                   </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 

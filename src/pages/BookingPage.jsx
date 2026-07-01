@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
-import { useBranches, ALL_SERVICES } from '../hooks/useBranches'
+import { useBranches } from '../hooks/useBranches'
+import { useServices, serviceName, serviceDescription, ServiceIcon, getColorClasses } from '../hooks/useServices'
 import { supabase } from '../lib/supabase'
 
 // ─── EmailJS send (graceful if not configured) ────────────────────────────────
@@ -102,49 +103,70 @@ function StepBar({ current }) {
 
 // ─── Step 1 — Service ──────────────────────────────────────────────────────────
 function StepService({ value, onChange }) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const { services, loading } = useServices({ activeOnly: true })
+  const sorted = [...services].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+
   return (
     <div>
       <h2 className="text-2xl font-bold text-sot-dark mb-2">{t('booking.labels.service')}</h2>
       <p className="text-gray-500 text-sm mb-6">Choose the type of appointment you need.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {ALL_SERVICES.map(sk => (
-          <button
-            key={sk}
-            onClick={() => onChange(sk)}
-            className={`text-left px-5 py-4 rounded-xl border-2 transition-all duration-200 group ${
-              value === sk
-                ? 'border-primary bg-primary/5 shadow-sm'
-                : 'border-gray-200 hover:border-primary/40 hover:bg-gray-50'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className={`font-semibold text-[15px] ${value === sk ? 'text-primary' : 'text-sot-dark'}`}>
-                  {t(`services.list.${sk}.name`)}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-[72px] rounded-xl bg-gray-100 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {sorted.map(svc => {
+            const colors = getColorClasses(svc.color)
+            return (
+              <button
+                key={svc.id}
+                onClick={() => onChange(svc.id)}
+                className={`text-left px-5 py-4 rounded-xl border-2 transition-all duration-200 group ${
+                  value === svc.id
+                    ? 'border-primary bg-primary/5 shadow-sm'
+                    : 'border-gray-200 hover:border-primary/40 hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${colors.iconBg} ${colors.iconColor}`}>
+                      <ServiceIcon iconKey={svc.icon} className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`font-semibold text-[15px] truncate ${value === svc.id ? 'text-primary' : 'text-sot-dark'}`}>
+                        {serviceName(svc, language)}
+                      </div>
+                      <div className="text-gray-400 text-xs mt-0.5 leading-relaxed line-clamp-2">
+                        {serviceDescription(svc, language)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-all ${
+                    value === svc.id ? 'border-primary bg-primary' : 'border-gray-300'
+                  }`}>
+                    {value === svc.id && <svg className="w-3 h-3 text-white" viewBox="0 0 12 12" fill="currentColor"><path d="M10 3L5 8.5 2 5.5l-1 1 4 4 6-7-1-1z"/></svg>}
+                  </div>
                 </div>
-                <div className="text-gray-400 text-xs mt-0.5 leading-relaxed line-clamp-2">
-                  {t(`services.list.${sk}.desc`)}
-                </div>
-              </div>
-              <div className={`w-5 h-5 rounded-full border-2 shrink-0 ml-3 flex items-center justify-center transition-all ${
-                value === sk ? 'border-primary bg-primary' : 'border-gray-300'
-              }`}>
-                {value === sk && <svg className="w-3 h-3 text-white" viewBox="0 0 12 12" fill="currentColor"><path d="M10 3L5 8.5 2 5.5l-1 1 4 4 6-7-1-1z"/></svg>}
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
 
 // ─── Step 2 — Branch ──────────────────────────────────────────────────────────
 function StepBranch({ service, value, onChange }) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { loading, getBranchesByService } = useBranches()
+  const { getServiceById } = useServices({ activeOnly: true })
   const available = useMemo(() => getBranchesByService(service), [service, getBranchesByService])
+  const currentService = getServiceById(service)
 
   if (loading) {
     return (
@@ -164,7 +186,7 @@ function StepBranch({ service, value, onChange }) {
       <h2 className="text-2xl font-bold text-sot-dark mb-2">{t('booking.labels.branch')}</h2>
       <p className="text-gray-500 text-sm mb-6">
         {available.length} branch{available.length !== 1 ? 'es' : ''} offer{available.length === 1 ? 's' : ''}{' '}
-        <span className="font-medium text-primary">{t(`services.list.${service}.name`)}</span>.
+        <span className="font-medium text-primary">{currentService ? serviceName(currentService, language) : ''}</span>.
       </p>
       <div className="grid grid-cols-1 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
         {available.map(b => (
@@ -326,11 +348,13 @@ function StepDetails({ value, onChange, errors }) {
 
 // ─── Step 5 — Review ──────────────────────────────────────────────────────────
 function StepReview({ booking }) {
-  const { t } = useLanguage()
+  const { language } = useLanguage()
   const { getBranchById } = useBranches()
+  const { getServiceById } = useServices({ activeOnly: true })
   const branch = getBranchById(booking.branchId)
+  const svc = getServiceById(booking.service)
   const rows = [
-    { label: 'Service',  value: t(`services.list.${booking.service}.name`) },
+    { label: 'Service',  value: svc ? serviceName(svc, language) : booking.service },
     { label: 'Branch',   value: branch?.name },
     { label: 'Date',     value: formatDateDisplay(booking.date) },
     { label: 'Time',     value: booking.time },
@@ -429,9 +453,10 @@ function StepConfirm({ booking, onReset }) {
 
 // ─── Main BookingPage ──────────────────────────────────────────────────────────
 export default function BookingPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [searchParams] = useSearchParams()
   const { getBranchById } = useBranches()
+  const { getServiceById } = useServices({ activeOnly: true })
 
   const [step, setStep]       = useState('service')
   const [service, setService] = useState(searchParams.get('service') || '')
@@ -516,7 +541,8 @@ export default function BookingPage() {
     setSubmitting(true)
     const ref = generateRef()
     const branch = getBranchById(branchId)
-    const serviceName = t(`services.list.${service}.name`)
+    const svc = getServiceById(service)
+    const serviceLabel = svc ? serviceName(svc, language) : service
 
     try {
       // Save to Supabase (include telegram_chat_id if booked via Telegram)
@@ -553,7 +579,7 @@ export default function BookingPage() {
       sendConfirmationEmail({
         name:       details.name,
         email:      details.email,
-        service:    serviceName,
+        service:    serviceLabel,
         branchName: branch?.name,
         date:       formatDateDisplay(dateTime.date),
         time:       dateTime.time,
@@ -561,7 +587,7 @@ export default function BookingPage() {
       })
     }
 
-    setConfirmed({ ref, serviceName, ...dateTime, ...details, branchId })
+    setConfirmed({ ref, serviceName: serviceLabel, ...dateTime, ...details, branchId })
     setStep('confirm')
     setSubmitting(false)
   }

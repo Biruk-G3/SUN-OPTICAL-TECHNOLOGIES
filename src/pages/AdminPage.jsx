@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useLanguage } from '../hooks/useLanguage'
 import { supabase } from '../lib/supabase'
-import { useBranches, ALL_SERVICES } from '../hooks/useBranches'
+import { useBranches } from '../hooks/useBranches'
+import { useServices, serviceName, ServiceIcon, getColorClasses } from '../hooks/useServices'
+import ServicesTab from './ServicesTab'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, Legend,
@@ -41,6 +43,7 @@ const Icon = {
   chart:       <path d="M5 12H3v9h2v-9zm4-5H7v14h2V7zm4 3h-2v11h2V10zm4-7h-2v18h2V3z"/>,
   sun:         <path d="M12 7a5 5 0 100 10A5 5 0 0012 7zm0-5a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm0 17a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM4.22 4.22a1 1 0 011.42 0l.7.7a1 1 0 11-1.42 1.42l-.7-.7a1 1 0 010-1.42zm13.44 13.44a1 1 0 011.42 0l.7.7a1 1 0 11-1.42 1.42l-.7-.7a1 1 0 010-1.42zM3 11a1 1 0 110 2H2a1 1 0 110-2h1zm19 0a1 1 0 110 2h-1a1 1 0 110-2h1zM5.64 17.66l-.7.7a1 1 0 11-1.42-1.42l.7-.7a1 1 0 011.42 1.42zm12.02-12.02l.7-.7a1 1 0 111.42 1.42l-.7.7a1 1 0 11-1.42-1.42z"/>,
   moon:        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>,
+  list:        <path fillRule="evenodd" d="M3 5a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V5zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1zM3 11a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1zM3 17a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1z" clipRule="evenodd"/>,
 }
 
 function Ico({ d, size = 'w-5 h-5', vb = '0 0 24 24' }) {
@@ -427,8 +430,8 @@ function AnalyticsTab({ forceBranchId = null, branches = [] }) {
 }
 
 // ─── Bookings Tab ─────────────────────────────────────────────────────────────
-function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [] }) {
-  const { t } = useLanguage()
+function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [], services = [] }) {
+  const { t, language } = useLanguage()
   const [bookings, setBookings]           = useState([])
   const [loading, setLoading]             = useState(true)
   const [filterBranch, setFilterBranch]   = useState(forceBranchId || '')
@@ -464,6 +467,10 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
   }
 
   const branchName = (id) => branches.find(b => b.id === id)?.name || id
+  const serviceLabel = (id) => {
+    const svc = services.find(s => s.id === id)
+    return svc ? serviceName(svc, language) : id?.replace(/_/g, ' ')
+  }
   const sel = 'w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer'
 
   return (
@@ -487,7 +494,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
         )}
         <select className={sel} value={filterService} onChange={e => setFilterService(e.target.value)}>
           <option value="">All Services</option>
-          {ALL_SERVICES.map(s => <option key={s} value={s}>{s.replace(/_/g,' ')}</option>)}
+          {services.map(s => <option key={s.id} value={s.id}>{serviceName(s, language)}</option>)}
         </select>
         <select className={sel} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
           <option value="">All Statuses</option>
@@ -529,7 +536,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-gray-700 dark:text-gray-300 capitalize text-sm">{b.service?.replace(/_/g,' ')}</td>
+                    <td className="px-5 py-4 text-gray-700 dark:text-gray-300 capitalize text-sm">{serviceLabel(b.service)}</td>
                     {!isBranchAdmin && <td className="px-5 py-4"><span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2.5 py-1 rounded-lg">{branchName(b.branch_id)}</span></td>}
                     <td className="px-5 py-4">
                       <div className="font-medium text-gray-800 dark:text-gray-200 text-sm">{b.date}</div>
@@ -567,7 +574,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
                   <StatusBadge status={b.status}/>
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400 space-y-1 mb-3 pl-12">
-                  <div className="capitalize font-medium text-gray-700 dark:text-gray-300">{b.service?.replace(/_/g,' ')}</div>
+                  <div className="capitalize font-medium text-gray-700 dark:text-gray-300">{serviceLabel(b.service)}</div>
                   {!isBranchAdmin && <div className="text-xs">{branchName(b.branch_id)}</div>}
                   <div className="text-xs">{b.date} · {b.time_slot}</div>
                   <div className="text-xs">{b.customer_phone}</div>
@@ -638,11 +645,12 @@ function BranchesTab({ onViewBookings, branches = [], loading = false }) {
 // service that has upcoming, non-cancelled bookings triggers a confirmation
 // warning first — it won't touch those bookings, but the branch stops
 // appearing for that service in new bookings going forward.
-function BranchServicesEditor({ branch, refetchBranches }) {
-  const [pending, setPending] = useState(null) // service key currently being toggled
+function BranchServicesEditor({ branch, services = [], refetchBranches }) {
+  const { language } = useLanguage()
+  const [pending, setPending] = useState(null) // service id currently being toggled
 
-  async function toggleService(serviceKey, isAssigned) {
-    setPending(serviceKey)
+  async function toggleService(serviceId, isAssigned) {
+    setPending(serviceId)
     try {
       if (isAssigned) {
         const today = new Date().toISOString().split('T')[0]
@@ -650,7 +658,7 @@ function BranchServicesEditor({ branch, refetchBranches }) {
           .from('bookings')
           .select('id', { count: 'exact', head: true })
           .eq('branch_id', branch.id)
-          .eq('service', serviceKey)
+          .eq('service', serviceId)
           .neq('status', 'cancelled')
           .gte('date', today)
         if (countError) throw countError
@@ -667,12 +675,12 @@ function BranchServicesEditor({ branch, refetchBranches }) {
           .from('branch_services')
           .delete()
           .eq('branch_id', branch.id)
-          .eq('service_id', serviceKey)
+          .eq('service_id', serviceId)
         if (error) throw error
       } else {
         const { error } = await supabase
           .from('branch_services')
-          .insert([{ branch_id: branch.id, service_id: serviceKey }])
+          .insert([{ branch_id: branch.id, service_id: serviceId }])
         if (error) throw error
       }
       await refetchBranches()
@@ -684,43 +692,51 @@ function BranchServicesEditor({ branch, refetchBranches }) {
     }
   }
 
+  const sorted = [...services].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+
   return (
     <div className="mb-8 pb-8 border-b border-gray-100 dark:border-gray-700">
       <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1">Services Offered</h3>
       <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Toggle which services this branch offers. Changes apply immediately across the site.</p>
-      <div className="flex flex-wrap gap-2">
-        {ALL_SERVICES.map(serviceKey => {
-          const isAssigned = branch.services.includes(serviceKey)
-          const isPending = pending === serviceKey
-          return (
-            <button
-              key={serviceKey}
-              onClick={() => toggleService(serviceKey, isAssigned)}
-              disabled={isPending}
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-wait ${
-                isAssigned
-                  ? 'bg-primary/10 text-primary border-primary/30 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-900/20'
-                  : 'bg-gray-50 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-600 hover:border-primary/40 hover:text-primary'
-              }`}
-              title={isAssigned ? 'Click to remove this service from the branch' : 'Click to add this service to the branch'}
-            >
-              {isPending ? (
-                <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-              ) : isAssigned ? (
-                <Ico d={Icon.checkSuccess} size="w-3.5 h-3.5" vb="0 0 20 20"/>
-              ) : (
-                <Ico d={Icon.plus} size="w-3.5 h-3.5" vb="0 0 20 20"/>
-              )}
-              {serviceKey.replace(/_/g, ' ')}
-            </button>
-          )
-        })}
-      </div>
+      {sorted.length === 0 ? (
+        <p className="text-xs text-gray-400 dark:text-gray-500">No services have been created yet. Add some from the Services tab first.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {sorted.map(service => {
+            const isAssigned = branch.services.includes(service.id)
+            const isPending = pending === service.id
+            const colors = getColorClasses(service.color)
+            return (
+              <button
+                key={service.id}
+                onClick={() => toggleService(service.id, isAssigned)}
+                disabled={isPending}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-wait ${
+                  isAssigned
+                    ? 'bg-primary/10 text-primary border-primary/30 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-900/20'
+                    : 'bg-gray-50 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-600 hover:border-primary/40 hover:text-primary'
+                }`}
+                title={isAssigned ? 'Click to remove this service from the branch' : 'Click to add this service to the branch'}
+              >
+                {isPending ? (
+                  <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : isAssigned ? (
+                  <Ico d={Icon.checkSuccess} size="w-3.5 h-3.5" vb="0 0 20 20"/>
+                ) : (
+                  <ServiceIcon iconKey={service.icon} className="w-3.5 h-3.5" />
+                )}
+                {serviceName(service, language)}
+                {!service.is_active && <span className="text-[9px] font-bold uppercase text-gray-400 dark:text-gray-500">(inactive)</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
 
-function BranchBookingsTab({ branchId, onBack, branches = [], refetchBranches }) {
+function BranchBookingsTab({ branchId, onBack, branches = [], services = [], refetchBranches }) {
   const branch = branches.find(b => b.id === branchId)
   return (
     <div>
@@ -734,8 +750,8 @@ function BranchBookingsTab({ branchId, onBack, branches = [], refetchBranches })
           <p className="text-gray-400 dark:text-gray-500 text-sm">{branch?.address}</p>
         </div>
       </div>
-      {branch && <BranchServicesEditor branch={branch} refetchBranches={refetchBranches}/>}
-      <BookingsTab forceBranchId={branchId} isBranchAdmin={false} branches={branches}/>
+      {branch && <BranchServicesEditor branch={branch} services={services} refetchBranches={refetchBranches}/>}
+      <BookingsTab forceBranchId={branchId} isBranchAdmin={false} branches={branches} services={services}/>
     </div>
   )
 }
@@ -917,6 +933,7 @@ export default function AdminPage() {
   const { t } = useLanguage()
   const [dark, setDark] = useDarkMode()
   const { branches, loading: branchesLoading, refetch: refetchBranches } = useBranches()
+  const { services, loading: servicesLoading, refetch: refetchServices } = useServices()
   const [session, setSession]                 = useState(null)
   const [checkingAuth, setCheckingAuth]       = useState(true)
   const [role, setRole]                       = useState(null)
@@ -972,6 +989,7 @@ export default function AdminPage() {
     { id:'bookings',  label:t('admin.nav.bookings'), icon:<Ico d={Icon.calendar} size="w-4 h-4"/>, badge:stats.total },
     { id:'analytics', label:'Analytics',             icon:<Ico d={Icon.chart} size="w-4 h-4"/> },
     { id:'branches',  label:t('admin.nav.branches'), icon:<Ico d={Icon.pin} size="w-4 h-4"/> },
+    { id:'services',  label:'Services',              icon:<Ico d={Icon.list} size="w-4 h-4" vb="0 0 20 20"/> },
     { id:'subadmins', label:'Branch Admins',         icon:<Ico d={Icon.users} size="w-4 h-4"/> },
   ]
   const branchTabs = [
@@ -980,11 +998,12 @@ export default function AdminPage() {
   ]
   const tabs = role === 'super' ? superTabs : branchTabs
   const switchTab = (id) => { setActiveTab(id); setSelectedBranch(null); setSidebarOpen(false) }
-  const pageTitle    = { bookings:'Appointments', analytics:'Analytics', branches:'Branches', subadmins:'Branch Admins' }
+  const pageTitle    = { bookings:'Appointments', analytics:'Analytics', branches:'Branches', services:'Services', subadmins:'Branch Admins' }
   const pageSubtitle = {
     bookings:  role === 'branch' ? `Viewing bookings for ${branchName}` : 'All bookings across every branch',
     analytics: role === 'branch' ? `Insights for ${branchName}` : 'Insights across all branches',
     branches:  'Overview of all branch locations',
+    services:  'Manage the services customers can book',
     subadmins: 'Manage who has access to each branch',
   }
 
@@ -1072,12 +1091,13 @@ export default function AdminPage() {
 
             {/* Tab content */}
             <div className={activeTab === 'analytics' ? '' : 'bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 lg:p-8'}>
-              {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} branches={branches}/>}
-              {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false} branches={branches}/>}
+              {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} branches={branches} services={services}/>}
+              {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false} branches={branches} services={services}/>}
               {activeTab === 'analytics' && role === 'branch' && <AnalyticsTab forceBranchId={branchAdminData?.branch_id} branches={branches}/>}
               {activeTab === 'analytics' && role === 'super'  && <AnalyticsTab forceBranchId={null} branches={branches}/>}
               {activeTab === 'branches'  && !selectedBranch   && <BranchesTab onViewBookings={setSelectedBranch} branches={branches} loading={branchesLoading}/>}
-              {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} branches={branches} refetchBranches={refetchBranches}/>}
+              {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} branches={branches} services={services} refetchBranches={refetchBranches}/>}
+              {activeTab === 'services'  && role === 'super'  && <ServicesTab services={services} loading={servicesLoading} refetch={refetchServices}/>}
               {activeTab === 'subadmins' && <SubAdminsTab branches={branches}/>}
             </div>
           </main>
