@@ -173,9 +173,16 @@ function BookingSummary({ booking, lookupInfo, onRescheduleClick, onCancelClick,
       </div>
 
       {booking.lock_reason && (
-        <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3.5 text-sm text-amber-700 mb-6 flex items-start gap-2.5">
-          <svg className="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg>
-          <span>{booking.lock_reason}</span>
+        <div className="bg-sot-gray border border-gray-100 rounded-2xl px-5 py-4 mb-6 flex items-start gap-3.5">
+          <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-sot-dark mb-0.5">Online changes unavailable</p>
+            <p className="text-sm text-gray-500 leading-relaxed">{booking.lock_reason}</p>
+          </div>
         </div>
       )}
 
