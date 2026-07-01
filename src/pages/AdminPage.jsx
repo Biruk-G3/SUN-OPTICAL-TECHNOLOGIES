@@ -437,24 +437,49 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
   const [filterBranch, setFilterBranch]   = useState(forceBranchId || '')
   const [filterService, setFilterService] = useState('')
   const [filterStatus, setFilterStatus]   = useState('')
+  const [filterDate, setFilterDate]       = useState('')
   const [updating, setUpdating]           = useState(null)
+  const [page, setPage]                   = useState(1)
+  const PAGE_SIZE = 10
 
   const fetchBookings = useCallback(async () => {
     setLoading(true)
     try {
-      let query = supabase.from('bookings').select('*').order('date',{ascending:true}).order('time_slot',{ascending:true})
+      let query = supabase.from('bookings').select('*').order('date',{ascending:false}).order('time_slot',{ascending:false})
       const bf = forceBranchId || filterBranch
       if (bf)            query = query.eq('branch_id', bf)
       if (filterService) query = query.eq('service', filterService)
       if (filterStatus)  query = query.eq('status', filterStatus)
+      if (filterDate)    query = query.eq('date', filterDate)
       const { data, error } = await query
       if (error) throw error
       setBookings(data || [])
     } catch(e) { console.error('[SOT] bookings:', e); setBookings([]) }
     finally { setLoading(false) }
-  }, [forceBranchId, filterBranch, filterService, filterStatus])
+  }, [forceBranchId, filterBranch, filterService, filterStatus, filterDate])
 
   useEffect(() => { fetchBookings() }, [fetchBookings])
+
+  // Reset to page 1 whenever filters change or the underlying data changes
+  useEffect(() => { setPage(1) }, [forceBranchId, filterBranch, filterService, filterStatus, filterDate, bookings.length])
+
+  const totalPages = Math.max(1, Math.ceil(bookings.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const pagedBookings = bookings.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+
+  // Windowed page numbers: first, last, current ±1, with '…' gaps for the rest
+  const pageNumbers = (() => {
+    const maxButtons = 7
+    if (totalPages <= maxButtons) return Array.from({ length: totalPages }, (_, i) => i + 1)
+    const nums = new Set([1, totalPages, currentPage, currentPage - 1, currentPage + 1])
+    const sorted = [...nums].filter(n => n >= 1 && n <= totalPages).sort((a, b) => a - b)
+    const withGaps = []
+    sorted.forEach((n, i) => {
+      if (i > 0 && n - sorted[i - 1] > 1) withGaps.push('…')
+      withGaps.push(n)
+    })
+    return withGaps
+  })()
 
   async function updateStatus(id, newStatus) {
     setUpdating(id)
@@ -485,7 +510,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
         </button>
       </div>
 
-      <div className={`grid grid-cols-1 gap-3 mb-6 ${isBranchAdmin ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+      <div className={`grid grid-cols-1 gap-3 mb-6 ${isBranchAdmin ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
         {!isBranchAdmin && (
           <select className={sel} value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
             <option value="">All Branches</option>
@@ -500,6 +525,24 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
           <option value="">All Statuses</option>
           {['pending','confirmed','completed','cancelled'].map(s => <option key={s} value={s} className="capitalize">{s}</option>)}
         </select>
+        <div className="relative">
+          <input
+            type="date"
+            className={`${sel} pr-8`}
+            value={filterDate}
+            onChange={e => setFilterDate(e.target.value)}
+          />
+          {filterDate && (
+            <button
+              type="button"
+              onClick={() => setFilterDate('')}
+              title="Clear date filter"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-300 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+            >
+              <Ico d={Icon.x} size="w-4 h-4" vb="0 0 20 20"/>
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -512,7 +555,10 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
         </div>
       ) : (
         <>
-          <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-4">{bookings.length} booking{bookings.length !== 1 ? 's' : ''}</p>
+          <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-4">
+            {bookings.length} booking{bookings.length !== 1 ? 's' : ''}
+            {totalPages > 1 && <> · Page {currentPage} of {totalPages}</>}
+          </p>
           {/* Desktop table */}
           <div className="hidden md:block rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden">
             <table className="w-full text-sm">
@@ -524,7 +570,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-                {bookings.map(b => (
+                {pagedBookings.map(b => (
                   <tr key={b.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/30 transition-colors">
                     <td className="px-5 py-4 font-mono text-xs text-gray-400 dark:text-gray-500">{b.booking_ref || b.id?.slice(0,8)}</td>
                     <td className="px-5 py-4">
@@ -578,7 +624,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
           </div>
           {/* Mobile cards */}
           <div className="md:hidden space-y-3">
-            {bookings.map(b => (
+            {pagedBookings.map(b => (
               <div key={b.id} className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="flex items-center gap-3">
@@ -620,6 +666,50 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [
               </div>
             ))}
           </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-3 mt-6">
+              <button
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-2.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-gray-50 dark:disabled:hover:bg-gray-700"
+              >
+                <Ico d={Icon.chevronL} size="w-4 h-4" vb="0 0 20 20"/> Previous
+              </button>
+
+              <div className="hidden sm:flex items-center gap-1.5">
+                {pageNumbers.map((n, i) =>
+                  n === '…' ? (
+                    <span key={`gap-${i}`} className="w-9 h-9 flex items-center justify-center text-sm text-gray-300 dark:text-gray-600">…</span>
+                  ) : (
+                    <button
+                      key={n}
+                      onClick={() => setPage(n)}
+                      className={`w-9 h-9 rounded-xl text-sm font-semibold transition-all ${
+                        n === currentPage
+                          ? 'bg-primary text-white'
+                          : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  )
+                )}
+              </div>
+              <div className="sm:hidden text-sm font-medium text-gray-500 dark:text-gray-400">
+                {currentPage} / {totalPages}
+              </div>
+
+              <button
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-2.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-gray-50 dark:disabled:hover:bg-gray-700"
+              >
+                Next <Ico d={Icon.chevronR} size="w-4 h-4" vb="0 0 20 20"/>
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
