@@ -106,7 +106,7 @@ export default function ServicesPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6">
               {sortedServices.map((service) => {
-                const colors = getColorClasses(service.color)
+                const colors = getColorClasses(service.color_key)
                 const branchCount = branches.filter(b => b.services.includes(service.id)).length
                 const coverage = getCoverageLabel(branchCount, totalBranches)
 

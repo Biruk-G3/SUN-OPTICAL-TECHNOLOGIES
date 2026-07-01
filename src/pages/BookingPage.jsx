@@ -99,7 +99,7 @@ function StepService({ value, onChange }) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {sorted.map(svc => {
-            const colors = getColorClasses(svc.color)
+            const colors = getColorClasses(svc.color_key)
             return (
               <button
                 key={svc.id}
