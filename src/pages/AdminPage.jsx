@@ -1210,7 +1210,7 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* Tab content */}
+            {/* Tab contents */}
             <div className={activeTab === 'analytics' ? '' : 'bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 lg:p-8'}>
               {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} branches={branches} services={services}/>}
               {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false} branches={branches} services={services}/>}
