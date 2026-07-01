@@ -4,6 +4,7 @@
     "about": "ስለ እኛ",
     "services": "አገልግሎቶች",
     "branches": "ቅርንጫፎች",
+    "products": "ምርቶች",
     "recommender": "የፍሬም አዋቂ",
     "booking": "ቀጠሮ ይያዙ",
     "contact": "አድራሻ",
@@ -106,6 +107,41 @@
     "call": "ይደውሉ",
     "view_map": "በካርታ ያሳዩ",
     "services_offered": "የሚቀርቡ አገልግሎቶች"
+  },
+  "products": {
+    "hero": {
+      "title": "ምርቶቻችን",
+      "subtitle": "በመላው አዲስ አበባ በሚገኙ የሰን ኦፕቲካል ቴክኖሎጂስ ቅርንጫፎች የሚገኙ ፍሬሞችን፣ የፀሐይ መነፅሮችን እና ሌንሶችን ይመልከቱ።"
+    },
+    "filter": {
+      "search_placeholder": "በስም፣ ብራንድ ወይም ምድብ ይፈልጉ…",
+      "all_categories": "ሁሉም ምድቦች",
+      "all_brands": "ሁሉም ብራንዶች",
+      "all_branches": "ሁሉም ቅርንጫፎች",
+      "price_min": "ዝቅተኛ ዋጋ",
+      "price_max": "ከፍተኛ ዋጋ",
+      "results": "ውጤቶች",
+      "clear": "ማጣሪያዎችን አጽዳ"
+    },
+    "card": {
+      "available_at": "በ{count} ቅርንጫፍ(ፎች) ይገኛል"
+    },
+    "detail": {
+      "close": "ዝጋ",
+      "available_at_branches": "የሚገኝበት ቅርንጫፍ",
+      "no_branches": "ተገኝነትን ለማረጋገጥ ያግኙን።",
+      "book_now": "ቀጠሮ ይያዙ"
+    },
+    "empty": {
+      "title": "ምንም ምርት አልተገኘም።",
+      "subtitle": "የተለየ የፍለጋ ቃል ወይም ማጣሪያ ይሞክሩ።",
+      "clear": "ማጣሪያዎችን አጽዳ"
+    },
+    "cta": {
+      "title": "የፈለጉትን አገኙ?",
+      "subtitle": "በአቅራቢያዎ ባለው ቅርንጫፍ ለመሞከር ቀጠሮ ይያዙ።",
+      "button": "አሁን ይያዙ"
+    }
   },
   "recommender": {
     "hero": {

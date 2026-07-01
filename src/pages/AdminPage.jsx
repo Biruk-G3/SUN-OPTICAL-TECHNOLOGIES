@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { useBranches } from '../hooks/useBranches'
 import { useServices, serviceName, ServiceIcon, getColorClasses } from '../hooks/useServices'
 import ServicesTab from './ServicesTab'
+import ProductsTab from './ProductsTab'
+import { useProducts } from '../hooks/useProducts'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, Legend,
@@ -44,6 +46,7 @@ const Icon = {
   sun:         <path d="M12 7a5 5 0 100 10A5 5 0 0012 7zm0-5a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm0 17a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM4.22 4.22a1 1 0 011.42 0l.7.7a1 1 0 11-1.42 1.42l-.7-.7a1 1 0 010-1.42zm13.44 13.44a1 1 0 011.42 0l.7.7a1 1 0 11-1.42 1.42l-.7-.7a1 1 0 010-1.42zM3 11a1 1 0 110 2H2a1 1 0 110-2h1zm19 0a1 1 0 110 2h-1a1 1 0 110-2h1zM5.64 17.66l-.7.7a1 1 0 11-1.42-1.42l.7-.7a1 1 0 011.42 1.42zm12.02-12.02l.7-.7a1 1 0 111.42 1.42l-.7.7a1 1 0 11-1.42-1.42z"/>,
   moon:        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>,
   list:        <path fillRule="evenodd" d="M3 5a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V5zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1zM3 11a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1zM3 17a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2zm5 .5a1 1 0 011-1h9a1 1 0 110 2H9a1 1 0 01-1-1z" clipRule="evenodd"/>,
+  tag:         <path d="M20.59 13.41L13.42 20.58c-.36.36-.86.58-1.41.58s-1.05-.22-1.41-.58L2 12V2h10l8.59 8.59c.78.78.78 2.04 0 2.82zM6.5 5C5.67 5 5 5.67 5 6.5S5.67 8 6.5 8 8 7.33 8 6.5 7.33 5 6.5 5z"/>,
 }
 
 function Ico({ d, size = 'w-5 h-5', vb = '0 0 24 24' }) {
@@ -1055,6 +1058,7 @@ export default function AdminPage() {
   const [dark, setDark] = useDarkMode()
   const { branches, loading: branchesLoading, refetch: refetchBranches } = useBranches()
   const { services, loading: servicesLoading, refetch: refetchServices } = useServices()
+  const { products, loading: productsLoading, error: productsError, refetch: refetchProducts } = useProducts()
   const [session, setSession]                 = useState(null)
   const [checkingAuth, setCheckingAuth]       = useState(true)
   const [role, setRole]                       = useState(null)
@@ -1111,6 +1115,7 @@ export default function AdminPage() {
     { id:'analytics', label:'Analytics',             icon:<Ico d={Icon.chart} size="w-4 h-4"/> },
     { id:'branches',  label:t('admin.nav.branches'), icon:<Ico d={Icon.pin} size="w-4 h-4"/> },
     { id:'services',  label:'Services',              icon:<Ico d={Icon.list} size="w-4 h-4" vb="0 0 20 20"/> },
+    { id:'products',  label:'Products',              icon:<Ico d={Icon.tag} size="w-4 h-4"/> },
     { id:'subadmins', label:'Branch Admins',         icon:<Ico d={Icon.users} size="w-4 h-4"/> },
   ]
   const branchTabs = [
@@ -1119,12 +1124,13 @@ export default function AdminPage() {
   ]
   const tabs = role === 'super' ? superTabs : branchTabs
   const switchTab = (id) => { setActiveTab(id); setSelectedBranch(null); setSidebarOpen(false) }
-  const pageTitle    = { bookings:'Appointments', analytics:'Analytics', branches:'Branches', services:'Services', subadmins:'Branch Admins' }
+  const pageTitle    = { bookings:'Appointments', analytics:'Analytics', branches:'Branches', services:'Services', products:'Products', subadmins:'Branch Admins' }
   const pageSubtitle = {
     bookings:  role === 'branch' ? `Viewing bookings for ${branchName}` : 'All bookings across every branch',
     analytics: role === 'branch' ? `Insights for ${branchName}` : 'Insights across all branches',
     branches:  'Overview of all branch locations',
     services:  'Manage the services customers can book',
+    products:  'Manage the frame catalog and branch availability',
     subadmins: 'Manage who has access to each branch',
   }
 
@@ -1210,7 +1216,7 @@ export default function AdminPage() {
               </div>
             )}
 
-            {/* Tab contents */}
+            {/* Tab content */}
             <div className={activeTab === 'analytics' ? '' : 'bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 lg:p-8'}>
               {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} branches={branches} services={services}/>}
               {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false} branches={branches} services={services}/>}
@@ -1219,6 +1225,7 @@ export default function AdminPage() {
               {activeTab === 'branches'  && !selectedBranch   && <BranchesTab onViewBookings={setSelectedBranch} branches={branches} loading={branchesLoading}/>}
               {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} branches={branches} services={services} refetchBranches={refetchBranches}/>}
               {activeTab === 'services'  && role === 'super'  && <ServicesTab services={services} loading={servicesLoading} refetch={refetchServices}/>}
+              {activeTab === 'products'  && role === 'super'  && <ProductsTab products={products} loading={productsLoading} error={productsError} refetch={refetchProducts} branches={branches}/>}
               {activeTab === 'subadmins' && <SubAdminsTab branches={branches}/>}
             </div>
           </main>

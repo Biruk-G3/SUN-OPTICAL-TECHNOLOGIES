@@ -24,6 +24,7 @@ export default function Navbar() {
     { to: '/about',      label: t('nav.about') },
     { to: '/services',   label: t('nav.services') },
     { to: '/branches',   label: t('nav.branches') },
+    { to: '/products',   label: t('nav.products') },
     { to: '/recommender',label: t('nav.recommender') },
     { to: '/contact',    label: t('nav.contact') },
   ]
