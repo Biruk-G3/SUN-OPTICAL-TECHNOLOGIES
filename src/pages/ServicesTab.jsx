@@ -55,8 +55,8 @@ function ServiceForm({ initial, existingIds, nextSortOrder, onCancel, onSaved })
     name_am: initial?.name_am || '',
     description_en: initial?.description_en || '',
     description_am: initial?.description_am || '',
-    icon: initial?.icon || SERVICE_ICON_KEYS[0],
-    color: initial?.color || 'blue',
+    icon: initial?.icon_key || SERVICE_ICON_KEYS[0],
+    color: initial?.color_key || 'blue',
     is_active: initial?.is_active ?? true,
   })
   const [saving, setSaving] = useState(false)
@@ -80,8 +80,8 @@ function ServiceForm({ initial, existingIds, nextSortOrder, onCancel, onSaved })
         name_am: form.name_am.trim(),
         description_en: form.description_en.trim(),
         description_am: form.description_am.trim(),
-        icon: form.icon,
-        color: form.color,
+        icon_key: form.icon,
+        color_key: form.color,
         is_active: form.is_active,
       }
       if (isEdit) {
@@ -210,7 +210,7 @@ function ServiceForm({ initial, existingIds, nextSortOrder, onCancel, onSaved })
 
 // ─── Single service row ─────────────────────────────────────────────────────
 function ServiceRow({ service, isFirst, isLast, busy, onEdit, onToggleActive, onDelete, onMove }) {
-  const colors = getColorClasses(service.color)
+  const colors = getColorClasses(service.color_key)
   return (
     <div className="flex items-center gap-4 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4">
       <div className="flex flex-col gap-0.5 shrink-0">
@@ -225,7 +225,7 @@ function ServiceRow({ service, isFirst, isLast, busy, onEdit, onToggleActive, on
       </div>
 
       <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${colors.iconBg} ${colors.iconColor}`}>
-        <ServiceIcon iconKey={service.icon} className="w-5 h-5" />
+        <ServiceIcon iconKey={service.icon_key} className="w-5 h-5" />
       </div>
 
       <div className="min-w-0 flex-1">

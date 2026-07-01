@@ -705,7 +705,7 @@ function BranchServicesEditor({ branch, services = [], refetchBranches }) {
           {sorted.map(service => {
             const isAssigned = branch.services.includes(service.id)
             const isPending = pending === service.id
-            const colors = getColorClasses(service.color)
+            const colors = getColorClasses(service.color_key)
             return (
               <button
                 key={service.id}
@@ -723,7 +723,7 @@ function BranchServicesEditor({ branch, services = [], refetchBranches }) {
                 ) : isAssigned ? (
                   <Ico d={Icon.checkSuccess} size="w-3.5 h-3.5" vb="0 0 20 20"/>
                 ) : (
-                  <ServiceIcon iconKey={service.icon} className="w-3.5 h-3.5" />
+                  <ServiceIcon iconKey={service.icon_key} className="w-3.5 h-3.5" />
                 )}
                 {serviceName(service, language)}
                 {!service.is_active && <span className="text-[9px] font-bold uppercase text-gray-400 dark:text-gray-500">(inactive)</span>}
