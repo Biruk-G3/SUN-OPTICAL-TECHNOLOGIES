@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useLanguage } from '../hooks/useLanguage'
 import { supabase } from '../lib/supabase'
-import { branches as BRANCHES_DATA, ALL_SERVICES } from '../data/branches'
+import { useBranches, ALL_SERVICES } from '../hooks/useBranches'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, Legend,
@@ -188,7 +188,7 @@ function StatCard({ label, value, icon, accent, darkAccent }) {
 }
 
 // ─── Analytics Tab ────────────────────────────────────────────────────────────
-function AnalyticsTab({ forceBranchId = null }) {
+function AnalyticsTab({ forceBranchId = null, branches = [] }) {
   const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(true)
   const [range, setRange]     = useState('30')
@@ -205,7 +205,7 @@ function AnalyticsTab({ forceBranchId = null }) {
       const { data: rows, error } = await query
       if (error) throw error
       const branchMap = {}
-      rows.forEach(r => { const name = BRANCHES_DATA.find(b => b.id === r.branch_id)?.name || r.branch_id; branchMap[name] = (branchMap[name] || 0) + 1 })
+      rows.forEach(r => { const name = branches.find(b => b.id === r.branch_id)?.name || r.branch_id; branchMap[name] = (branchMap[name] || 0) + 1 })
       const byBranch = Object.entries(branchMap).map(([name, count]) => ({ name: name.replace('Sun Optical ', ''), count })).sort((a,b)=>b.count-a.count)
       const serviceMap = {}
       rows.forEach(r => { const name = r.service?.replace(/_/g,' ') || 'Unknown'; serviceMap[name] = (serviceMap[name] || 0) + 1 })
@@ -228,7 +228,7 @@ function AnalyticsTab({ forceBranchId = null }) {
       setData({ byBranch, byService, byStatus, overTime, byDay, total: rows.length })
     } catch(e) { console.error('[SOT Analytics]', e) }
     finally { setLoading(false) }
-  }, [forceBranchId, range])
+  }, [forceBranchId, range, branches])
 
   useEffect(() => { fetchAnalytics() }, [fetchAnalytics])
 
@@ -427,7 +427,7 @@ function AnalyticsTab({ forceBranchId = null }) {
 }
 
 // ─── Bookings Tab ─────────────────────────────────────────────────────────────
-function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
+function BookingsTab({ forceBranchId = null, isBranchAdmin = false, branches = [] }) {
   const { t } = useLanguage()
   const [bookings, setBookings]           = useState([])
   const [loading, setLoading]             = useState(true)
@@ -463,7 +463,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
     finally { setUpdating(null) }
   }
 
-  const branchName = (id) => BRANCHES_DATA.find(b => b.id === id)?.name || id
+  const branchName = (id) => branches.find(b => b.id === id)?.name || id
   const sel = 'w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer'
 
   return (
@@ -482,7 +482,7 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
         {!isBranchAdmin && (
           <select className={sel} value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
             <option value="">All Branches</option>
-            {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
         <select className={sel} value={filterService} onChange={e => setFilterService(e.target.value)}>
@@ -589,15 +589,24 @@ function BookingsTab({ forceBranchId = null, isBranchAdmin = false }) {
 }
 
 // ─── Branches Tab ─────────────────────────────────────────────────────────────
-function BranchesTab({ onViewBookings }) {
+function BranchesTab({ onViewBookings, branches = [], loading = false }) {
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-[76px] rounded-2xl bg-gray-100 dark:bg-gray-700 animate-pulse" />
+        ))}
+      </div>
+    )
+  }
   return (
     <div>
       <div className="mb-6">
         <h2 className="text-lg font-bold text-gray-900 dark:text-white">Branch Overview</h2>
-        <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Select a branch to view its bookings.</p>
+        <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5">Select a branch to view its bookings and manage its services.</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {BRANCHES_DATA.map(branch => (
+        {branches.map(branch => (
           <button key={branch.id} onClick={() => onViewBookings(branch.id)}
             className="text-left bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 hover:border-primary/40 dark:hover:border-primary/50 hover:shadow-md dark:hover:shadow-gray-900/50 p-5 transition-all group">
             <div className="flex items-center justify-between gap-3">
@@ -624,8 +633,95 @@ function BranchesTab({ onViewBookings }) {
   )
 }
 
-function BranchBookingsTab({ branchId, onBack }) {
-  const branch = BRANCHES_DATA.find(b => b.id === branchId)
+// ─── Branch Services Editor (super admin only) ────────────────────────────────
+// Lets a super admin add/remove which services a branch offers. Removing a
+// service that has upcoming, non-cancelled bookings triggers a confirmation
+// warning first — it won't touch those bookings, but the branch stops
+// appearing for that service in new bookings going forward.
+function BranchServicesEditor({ branch, refetchBranches }) {
+  const [pending, setPending] = useState(null) // service key currently being toggled
+
+  async function toggleService(serviceKey, isAssigned) {
+    setPending(serviceKey)
+    try {
+      if (isAssigned) {
+        const today = new Date().toISOString().split('T')[0]
+        const { count, error: countError } = await supabase
+          .from('bookings')
+          .select('id', { count: 'exact', head: true })
+          .eq('branch_id', branch.id)
+          .eq('service', serviceKey)
+          .neq('status', 'cancelled')
+          .gte('date', today)
+        if (countError) throw countError
+
+        if (count > 0) {
+          const ok = confirm(
+            `${branch.name} has ${count} upcoming booking${count !== 1 ? 's' : ''} for this service. ` +
+            `Removing it won't cancel those bookings, but the branch will stop appearing for new bookings of this service. Continue?`
+          )
+          if (!ok) { setPending(null); return }
+        }
+
+        const { error } = await supabase
+          .from('branch_services')
+          .delete()
+          .eq('branch_id', branch.id)
+          .eq('service_id', serviceKey)
+        if (error) throw error
+      } else {
+        const { error } = await supabase
+          .from('branch_services')
+          .insert([{ branch_id: branch.id, service_id: serviceKey }])
+        if (error) throw error
+      }
+      await refetchBranches()
+    } catch (e) {
+      console.error('[SOT] toggleService:', e)
+      alert('Failed to update service. Please try again.')
+    } finally {
+      setPending(null)
+    }
+  }
+
+  return (
+    <div className="mb-8 pb-8 border-b border-gray-100 dark:border-gray-700">
+      <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1">Services Offered</h3>
+      <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Toggle which services this branch offers. Changes apply immediately across the site.</p>
+      <div className="flex flex-wrap gap-2">
+        {ALL_SERVICES.map(serviceKey => {
+          const isAssigned = branch.services.includes(serviceKey)
+          const isPending = pending === serviceKey
+          return (
+            <button
+              key={serviceKey}
+              onClick={() => toggleService(serviceKey, isAssigned)}
+              disabled={isPending}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-wait ${
+                isAssigned
+                  ? 'bg-primary/10 text-primary border-primary/30 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-900/20'
+                  : 'bg-gray-50 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-600 hover:border-primary/40 hover:text-primary'
+              }`}
+              title={isAssigned ? 'Click to remove this service from the branch' : 'Click to add this service to the branch'}
+            >
+              {isPending ? (
+                <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              ) : isAssigned ? (
+                <Ico d={Icon.checkSuccess} size="w-3.5 h-3.5" vb="0 0 20 20"/>
+              ) : (
+                <Ico d={Icon.plus} size="w-3.5 h-3.5" vb="0 0 20 20"/>
+              )}
+              {serviceKey.replace(/_/g, ' ')}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function BranchBookingsTab({ branchId, onBack, branches = [], refetchBranches }) {
+  const branch = branches.find(b => b.id === branchId)
   return (
     <div>
       <button onClick={onBack} className="inline-flex items-center gap-2 text-sm font-medium text-gray-400 dark:text-gray-500 hover:text-primary mb-6 transition-colors">
@@ -638,13 +734,14 @@ function BranchBookingsTab({ branchId, onBack }) {
           <p className="text-gray-400 dark:text-gray-500 text-sm">{branch?.address}</p>
         </div>
       </div>
-      <BookingsTab forceBranchId={branchId} isBranchAdmin={false}/>
+      {branch && <BranchServicesEditor branch={branch} refetchBranches={refetchBranches}/>}
+      <BookingsTab forceBranchId={branchId} isBranchAdmin={false} branches={branches}/>
     </div>
   )
 }
 
 // ─── Sub-admins Tab ───────────────────────────────────────────────────────────
-function SubAdminsTab() {
+function SubAdminsTab({ branches = [] }) {
   const [subAdmins, setSubAdmins]   = useState([])
   const [loading, setLoading]       = useState(true)
   const [showForm, setShowForm]     = useState(false)
@@ -699,7 +796,7 @@ function SubAdminsTab() {
     finally { setDeletingId(null) }
   }
 
-  const branchName = (id) => BRANCHES_DATA.find(b => b.id === id)?.name || id
+  const branchName = (id) => branches.find(b => b.id === id)?.name || id
   const inp = 'w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl px-4 py-3 text-sm text-gray-800 dark:text-gray-200 placeholder-gray-300 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
 
   return (
@@ -745,7 +842,7 @@ function SubAdminsTab() {
                 <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Branch</label>
                 <select className={inp} value={formData.branchId} onChange={e => setFormData(p=>({...p,branchId:e.target.value}))} required>
                   <option value="">Select a branch…</option>
-                  {BRANCHES_DATA.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               </div>
             </div>
@@ -819,6 +916,7 @@ function NavItem({ icon, label, active, onClick, badge }) {
 export default function AdminPage() {
   const { t } = useLanguage()
   const [dark, setDark] = useDarkMode()
+  const { branches, loading: branchesLoading, refetch: refetchBranches } = useBranches()
   const [session, setSession]                 = useState(null)
   const [checkingAuth, setCheckingAuth]       = useState(true)
   const [role, setRole]                       = useState(null)
@@ -868,7 +966,7 @@ export default function AdminPage() {
   }
   if (!session) return <LoginForm onLogin={() => {}} />
 
-  const branchName = BRANCHES_DATA.find(b => b.id === branchAdminData?.branch_id)?.name
+  const branchName = branches.find(b => b.id === branchAdminData?.branch_id)?.name
 
   const superTabs = [
     { id:'bookings',  label:t('admin.nav.bookings'), icon:<Ico d={Icon.calendar} size="w-4 h-4"/>, badge:stats.total },
@@ -974,13 +1072,13 @@ export default function AdminPage() {
 
             {/* Tab content */}
             <div className={activeTab === 'analytics' ? '' : 'bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 lg:p-8'}>
-              {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true}/>}
-              {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false}/>}
-              {activeTab === 'analytics' && role === 'branch' && <AnalyticsTab forceBranchId={branchAdminData?.branch_id}/>}
-              {activeTab === 'analytics' && role === 'super'  && <AnalyticsTab forceBranchId={null}/>}
-              {activeTab === 'branches'  && !selectedBranch   && <BranchesTab onViewBookings={setSelectedBranch}/>}
-              {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)}/>}
-              {activeTab === 'subadmins' && <SubAdminsTab/>}
+              {activeTab === 'bookings'  && role === 'branch' && <BookingsTab forceBranchId={branchAdminData?.branch_id} isBranchAdmin={true} branches={branches}/>}
+              {activeTab === 'bookings'  && role === 'super'  && <BookingsTab forceBranchId={null} isBranchAdmin={false} branches={branches}/>}
+              {activeTab === 'analytics' && role === 'branch' && <AnalyticsTab forceBranchId={branchAdminData?.branch_id} branches={branches}/>}
+              {activeTab === 'analytics' && role === 'super'  && <AnalyticsTab forceBranchId={null} branches={branches}/>}
+              {activeTab === 'branches'  && !selectedBranch   && <BranchesTab onViewBookings={setSelectedBranch} branches={branches} loading={branchesLoading}/>}
+              {activeTab === 'branches'  && selectedBranch    && <BranchBookingsTab branchId={selectedBranch} onBack={() => setSelectedBranch(null)} branches={branches} refetchBranches={refetchBranches}/>}
+              {activeTab === 'subadmins' && <SubAdminsTab branches={branches}/>}
             </div>
           </main>
         </div>

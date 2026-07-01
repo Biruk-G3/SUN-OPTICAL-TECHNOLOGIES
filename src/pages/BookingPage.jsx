@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
-import { branches, ALL_SERVICES, getBranchesByService } from '../data/branches'
+import { useBranches, ALL_SERVICES } from '../hooks/useBranches'
 import { supabase } from '../lib/supabase'
 
 // ─── EmailJS send (graceful if not configured) ────────────────────────────────
@@ -143,7 +143,21 @@ function StepService({ value, onChange }) {
 // ─── Step 2 — Branch ──────────────────────────────────────────────────────────
 function StepBranch({ service, value, onChange }) {
   const { t } = useLanguage()
-  const available = useMemo(() => getBranchesByService(service), [service])
+  const { loading, getBranchesByService } = useBranches()
+  const available = useMemo(() => getBranchesByService(service), [service, getBranchesByService])
+
+  if (loading) {
+    return (
+      <div>
+        <h2 className="text-2xl font-bold text-sot-dark mb-2">{t('booking.labels.branch')}</h2>
+        <div className="space-y-2.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-[68px] rounded-xl bg-gray-100 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -313,7 +327,8 @@ function StepDetails({ value, onChange, errors }) {
 // ─── Step 5 — Review ──────────────────────────────────────────────────────────
 function StepReview({ booking }) {
   const { t } = useLanguage()
-  const branch = branches.find(b => b.id === booking.branchId)
+  const { getBranchById } = useBranches()
+  const branch = getBranchById(booking.branchId)
   const rows = [
     { label: 'Service',  value: t(`services.list.${booking.service}.name`) },
     { label: 'Branch',   value: branch?.name },
@@ -346,7 +361,8 @@ function StepReview({ booking }) {
 // ─── Step 6 — Confirmation ────────────────────────────────────────────────────
 function StepConfirm({ booking, onReset }) {
   const { t } = useLanguage()
-  const branch = branches.find(b => b.id === booking.branchId)
+  const { getBranchById } = useBranches()
+  const branch = getBranchById(booking.branchId)
   const waMsg = encodeURIComponent(
     `Hello SOT! I have a booking:\nRef: ${booking.ref}\nService: ${booking.serviceName}\nDate: ${formatDateDisplay(booking.date)} at ${booking.time}`
   )
@@ -415,6 +431,7 @@ function StepConfirm({ booking, onReset }) {
 export default function BookingPage() {
   const { t } = useLanguage()
   const [searchParams] = useSearchParams()
+  const { getBranchById } = useBranches()
 
   const [step, setStep]       = useState('service')
   const [service, setService] = useState(searchParams.get('service') || '')
@@ -498,7 +515,7 @@ export default function BookingPage() {
   async function confirm() {
     setSubmitting(true)
     const ref = generateRef()
-    const branch = branches.find(b => b.id === branchId)
+    const branch = getBranchById(branchId)
     const serviceName = t(`services.list.${service}.name`)
 
     try {

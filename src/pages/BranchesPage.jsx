@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
-import { branches, ALL_SERVICES } from '../data/branches'
+import { useBranches, ALL_SERVICES } from '../hooks/useBranches'
 
 // ─── WhatsApp icon ─────────────────────────────────────────────────────────────
 function WhatsAppIcon({ className }) {
@@ -119,12 +119,13 @@ function BranchCard({ branch }) {
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function BranchesPage() {
   const { t } = useLanguage()
+  const { branches, loading } = useBranches()
   const [activeFilter, setActiveFilter] = useState(null)
 
   const filtered = useMemo(() => {
     if (!activeFilter) return branches
     return branches.filter(b => b.services.includes(activeFilter))
-  }, [activeFilter])
+  }, [branches, activeFilter])
 
   return (
     <>
@@ -233,7 +234,20 @@ export default function BranchesPage() {
       {/* ── Branch Grid ───────────────────────────────────────────────────── */}
       <section className="bg-sot-gray section-padding pt-10">
         <div className="container-sot">
-          {filtered.length === 0 ? (
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-gray-100 overflow-hidden animate-pulse">
+                  <div className="h-[76px] bg-gray-100" />
+                  <div className="p-6 space-y-3">
+                    <div className="h-4 bg-gray-100 rounded w-2/3" />
+                    <div className="h-3 bg-gray-100 rounded w-1/2" />
+                    <div className="h-3 bg-gray-100 rounded w-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="text-center py-20">
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-8 h-8 text-gray-400" viewBox="0 0 24 24" fill="currentColor">
